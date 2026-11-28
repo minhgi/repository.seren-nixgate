@@ -603,6 +603,20 @@ class TraktContextMenu:
             else item_information["trakt_id"]
         )
 
+    @staticmethod
+    def _show_level_info(item_information):
+        """3.9.230: the collection entry on a season says "Show" and Trakt takes the whole show (_info_to_trakt_object force_show), but the mirror was
+        handed the season, and the MDBList / WeTrakr collection mirrors only act on a whole movie or show: Trakt changed and the other two stayed.
+        A season or episode item is passed on as its show."""
+        if item_information["mediatype"] not in ("season", "episode"):
+            return item_information
+        return {
+            **item_information,
+            "mediatype": "tvshow",
+            "tmdb_id": item_information["tmdb_show_id"],
+            "trakt_id": item_information["trakt_show_id"],
+        }
+
     def _mark_watched(self, item_information, silent=False):
         response = self.trakt_api.post_json("sync/history", self._info_to_trakt_object(item_information))
 
@@ -702,7 +716,7 @@ class TraktContextMenu:
         )
         from resources.lib.modules import cross_sync
 
-        cross_sync.mirror_collection_add_from_trakt(item_information)
+        cross_sync.mirror_collection_add_from_trakt(self._show_level_info(item_information))
         g.trigger_widget_refresh()
 
     def _remove_from_collection(self, item_information):
@@ -725,7 +739,7 @@ class TraktContextMenu:
         )
         from resources.lib.modules import cross_sync
 
-        cross_sync.mirror_collection_remove_from_trakt(item_information)
+        cross_sync.mirror_collection_remove_from_trakt(self._show_level_info(item_information))
         g.trigger_widget_refresh()
 
     def _add_to_watchlist(self, item_information):
@@ -1223,7 +1237,7 @@ class TraktContextMenu:
 
         MDBListSyncDatabase().write_watched_locally(item_information["mediatype"], item_information)
         self._mdblist_resync_after_season_mark(item_information)
-        cleared_progress = self._mdblist_clear_playback_entries(item_information)
+        self._mdblist_clear_playback_entries(item_information)
 
         g.notification(
             f"{g.ADDON_NAME}: {self.header_text}",
@@ -1232,9 +1246,9 @@ class TraktContextMenu:
         from resources.lib.modules import cross_sync
 
         cross_sync.mirror_watched("mdblist", item_information, True)
-        if cleared_progress:
-            g.container_refresh()
-            g.trigger_widget_refresh()
+        # 3.9.230: the list is redrawn after every mark, like the Trakt and WeTrakr managers (it was redrawn only when a resume point was cleared)
+        g.container_refresh()
+        g.trigger_widget_refresh()
 
     def _mdblist_mark_unwatched(self, item_information):
         payload = self._info_to_mdblist_object(item_information)
@@ -1262,6 +1276,8 @@ class TraktContextMenu:
         from resources.lib.modules import cross_sync
 
         cross_sync.mirror_watched("mdblist", item_information, False)
+        g.container_refresh()  # 3.9.230: it never redrew the list
+        g.trigger_widget_refresh()
 
     def _mdblist_drop_show(self, item_information):
         # dropped_at is required, unlike sync/watched's watched_at (mdblist.apib
@@ -1726,6 +1742,7 @@ class TraktContextMenu:
         # Simkl hides the resume point of a finished item by itself; Seren's own copy of it stayed until the next sync
         cross_sync.clear_resume_simkl(item_information)
         cross_sync.mirror_watched("simkl", item_information, True)
+        g.container_refresh()  # 3.9.230: only the widgets were refreshed, the open list stayed as it was
         g.trigger_widget_refresh()
 
     def _simkl_mark_unwatched(self, item_information):
@@ -1756,6 +1773,7 @@ class TraktContextMenu:
         from resources.lib.modules import cross_sync
 
         cross_sync.mirror_watched("simkl", item_information, False)
+        g.container_refresh()
         g.trigger_widget_refresh()
 
     def _simkl_rate(self, item_information):

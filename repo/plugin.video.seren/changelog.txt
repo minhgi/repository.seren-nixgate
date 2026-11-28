@@ -1,3 +1,15 @@
+[B]3.9.232[/B]
+[CHANGE] new defaults for Cross-Service Sync, for a new install and for any option you never changed: "Run when something changes" is Off (it was On), "Removals" is Log only (it was Watchlist and collection), and "MDBList and Simkl resume points" is Log only (it was On). Values you already chose are kept. Log only writes what would be done to the log and changes nothing on the other services.
+
+[B]3.9.231[/B]
+[NEW] Cross-Service Sync has a new option, MDBList and Simkl resume points (Off, Log only, On; On is the default, so nothing changes until you turn it off). It controls only the copying of resume points between MDBList and Simkl that Trakt does not hold. Before this the only way to stop it was to turn the whole Cross-Service Sync off. Off also stops a point you deleted on one service from being copied back from the other at the next start. Log only writes what would be copied and sends nothing.
+
+[B]3.9.230[/B]
+[FIX] MDBList and Simkl managers: Mark as Watched / Unwatched now redraws the open list (before, the episode stayed on screen until you left and came back; the MDBList manager redrew only after clearing a resume point). [FIX] Trakt manager: Add / Remove Show to / from Collection on a season now also reaches the MDBList collection and the WeTrakr library (it changed only Trakt).
+
+[B]3.9.229[/B]
+[FIX] WeTrakr manager: Set as Watched / Set as Unwatched now copies the mark to Trakt, MDBList and Simkl right away. It used to wait behind the list refresh, which holds for up to 2 minutes while you are inside a plugin list, so the copy arrived about 2 minutes late and was lost if Kodi was closed or you left in that time. The Trakt, MDBList and Simkl managers already worked in this order. A failed copy no longer skips the refresh.
+
 [B]3.9.228[/B]
 [FIX] Changelog wording only: the 3.9.227 entry no longer names TMDb Helper's version number. No code change.
 

@@ -183,7 +183,7 @@ _JOURNAL_FILE = "bridge_removals.jsonl"  # addon_data: one line per removal the 
 _JOURNAL_LINES = 2000
 _OLD_ACTIVITY_STAMP = "2000-01-01T00:00:00"  # older than any Trakt activity, but not Seren's base date (see _trakt_force_refresh)
 _REMOVE_CONFIRM_SECONDS = 180  # an item must have been missing this long, as well as on two runs: runs can now follow each other within a minute (bridgeTrigger.py)
-_REMOVALS_DEFAULT = 2  # setting crosssync.removals: 0 off, 1 log only, 2 watchlist + collection, 3 also watched history
+_REMOVALS_DEFAULT = 1  # setting crosssync.removals: 0 off, 1 log only, 2 watchlist + collection, 3 also watched history
 _ANIME_DEFAULT = 1  # setting crosssync.anime: 0 off, 1 log only, 2 on - Simkl's anime episodes are carried to Trakt / MDBList
 _ANIME_SIMKL_DEFAULT = 1  # setting crosssync.animeSimkl: 0 off, 1 log only, 2 on - anime episodes watched on Trakt are sent to Simkl
 _ANIME_REMOVALS_DEFAULT = 1  # setting crosssync.animeRemovals: 0 off, 1 log only, 2 on - an anime episode un-watched on one service is un-watched on the others
@@ -239,6 +239,16 @@ def _wetrakr_resume_mode():
     except Exception:
         return _WETRAKR_DEFAULT
     return mode if 0 <= mode <= 2 else _WETRAKR_DEFAULT
+
+
+def _resume_mirror_mode():
+    """crosssync.resumeMirror (MDBList <-> Simkl resume points that Trakt does not hold, 3.9.231): 0 off, 1 log only, 2 on. Log only is the default (3.9.232) and
+    an unreadable value counts as Log only."""
+    try:
+        mode = int(g.get_int_setting("crosssync.resumeMirror", 1))
+    except Exception:
+        return 1
+    return mode if 0 <= mode <= 2 else 1
 
 
 def _wetrakr_lists_mode():
@@ -3734,6 +3744,19 @@ class _Bridge:
         }
         return self._progress_row("episode", entry)
 
+    def _resume_mirror_pass(self, trakt_movies, trakt_eps):
+        """_mirror_resume under the setting crosssync.resumeMirror: 0 off (the mirror is not run: nothing is chosen, sent or logged), 1 log only (the log text says what would
+        be copied, nothing is sent and no point is chosen), 2 on. Returns what _mirror_resume returns."""
+        mode = _resume_mirror_mode()
+        if not mode:
+            self._mirror_chosen = set()
+            return [], [], ""
+        mirror_simkl, mirror_mdb, text = self._mirror_resume(trakt_movies, trakt_eps)
+        if mode == 1:
+            self._mirror_chosen = set()
+            return [], [], (text + " [log only: nothing sent]") if text else ""
+        return mirror_simkl, mirror_mdb, text
+
     def _mirror_resume(self, trakt_movies, trakt_eps):
         """MDBList <-> Simkl resume points that Trakt does not hold (the Trakt pass owns every point it holds, so nothing is
         mirrored twice). Returns ([rows for Simkl], [rows for MDBList], log text), rows as _progress_row builds them.
@@ -4028,7 +4051,7 @@ class _Bridge:
             trakt_movies = {int(r["key"]) for r in rows if r["media"] == "movie"}
             trakt_eps = {tuple(int(i) for i in r["key"].split(":")) for r in rows if r["media"] == "episode"}
             try:
-                mirror_simkl, mirror_mdb, text = self._mirror_resume(trakt_movies, trakt_eps)
+                mirror_simkl, mirror_mdb, text = self._resume_mirror_pass(trakt_movies, trakt_eps)
             except Exception as e:
                 mirror_simkl, mirror_mdb, text = [], [], ""
                 self._mirror_chosen = set()

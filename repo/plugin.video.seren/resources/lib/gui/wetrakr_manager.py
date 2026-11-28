@@ -252,11 +252,17 @@ class WeTrakrManager:
             self._write_through_watched(target, watched)
         self._notify(STR_ALREADY if status == "already" else (STR_DONE_WATCHED if watched else STR_DONE_UNWATCHED))
         self._resync_watched()
-        self._refresh()
         if status == "ok":  # something changed on WeTrakr ('already' changes nothing and could add a second play elsewhere)
-            from resources.lib.modules import cross_sync
+            # The mirror goes BEFORE the refresh, like the Trakt manager's (3.9.229): g.trigger_widget_refresh() waits up to 120 s for the Home
+            # window when the user is inside a plugin list, so a mirror queued behind it reached the other services 2 minutes late (and was lost
+            # when Kodi was closed or the interpreter ended first); the refresh then also shows what the mirror wrote to the local Trakt copy.
+            try:
+                from resources.lib.modules import cross_sync
 
-            cross_sync.mirror_watched_from_wetrakr(info, watched)
+                cross_sync.mirror_watched_from_wetrakr(info, watched)
+            except Exception:  # pylint: disable=broad-except
+                g.log_stacktrace()  # a failed mirror must not skip the refresh below
+        self._refresh()
 
     def _write_through_watched(self, target, watched):
         """A movie / an episode in the local copy at once (a show / a season is left to the read that follows). A title set as watched must

@@ -8186,3 +8186,11 @@ msgstr "Simkl ratings"
 msgctxt "#31784"
 msgid "On copies a movie or show rating you give or remove in the WeTrakr manager to Simkl. A rating can mark a title as watched on Simkl, so it is sent only for a movie Simkl lists as completed, or a show already on one of your Simkl lists. Simkl is asked right before sending. Removing a rating is sent without that check. Season and episode ratings are not sent. Needs WeTrakr ratings set to On. Log only writes what would be sent to the log and sends no rating to Simkl."
 msgstr "On copies a movie or show rating you give or remove in the WeTrakr manager to Simkl. A rating can mark a title as watched on Simkl, so it is sent only for a movie Simkl lists as completed, or a show already on one of your Simkl lists. Simkl is asked right before sending. Removing a rating is sent without that check. Season and episode ratings are not sent. Needs WeTrakr ratings set to On. Log only writes what would be sent to the log and sends no rating to Simkl."
+
+msgctxt "#31785"
+msgid "MDBList and Simkl resume points"
+msgstr "MDBList and Simkl resume points"
+
+msgctxt "#31786"
+msgid "On copies a resume point (a paused movie or episode) that only MDBList or only Simkl holds to the other one on every Cross-Service Sync run. Points Trakt holds are handled separately and are not affected. Anime and points outside 4 to 96 % are never copied. Log only writes what would be copied to the log and sends nothing. Off stops this copying only: a resume point you delete on one service is no longer copied back from the other at the next start, and the other Cross-Service Sync options keep working."
+msgstr "On copies a resume point (a paused movie or episode) that only MDBList or only Simkl holds to the other one on every Cross-Service Sync run. Points Trakt holds are handled separately and are not affected. Anime and points outside 4 to 96 % are never copied. Log only writes what would be copied to the log and sends nothing. Off stops this copying only: a resume point you delete on one service is no longer copied back from the other at the next start, and the other Cross-Service Sync options keep working."
