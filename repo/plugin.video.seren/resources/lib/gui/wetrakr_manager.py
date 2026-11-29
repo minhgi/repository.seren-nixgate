@@ -264,6 +264,7 @@ class WeTrakrManager:
             payload["allow_rewatch"] = False
             status, _ = self._write("POST", "/sync/tracking", payload)
         else:
+            self.drop_resume_point(target)  # BEFORE the plays go: after, WeTrakr puts the show back on its Watching list (live-probed 2026-11-29)
             status, _ = self._write("POST", "/sync/tracking/remove/all", payload)
         if status == "failed":
             self._notify(STR_FAILED)
@@ -283,6 +284,61 @@ class WeTrakrManager:
             except Exception:  # pylint: disable=broad-except
                 g.log_stacktrace()  # a failed mirror must not skip the refresh below
         self._refresh()
+
+    def drop_resume_point(self, target):
+        """Before an unwatched mark: delete the movie / episode's paused row. WeTrakr takes the watched plays away but keeps a paused row, and
+        the In-Progress lists still show a show with a paused episode (live-probed 2026-11-29); deleted after the plays go, WeTrakr puts the show
+        back on its Watching list, so this runs first. DELETE /scrobble/playing answers 404 when nothing is paused: not an error and not shown.
+        The local row goes too. A show / season has no paused row of its own: the paused rows of the episodes inside it go (3.9.241)."""
+        kind, tmdb_id, season, episode = target
+        if kind in ("show", "season"):
+            self.drop_resume_points_in_scope(tmdb_id, seasons=None if kind == "show" else [season])
+            return
+        payload = playing_payload(target) if kind in ("movie", "episode") else None
+        if not payload:
+            return
+        try:
+            self.api.user_request("DELETE", "/scrobble/playing", body=payload)
+            self.database().remove_bookmark(kind, tmdb_id, season, episode)
+        except Exception:  # pylint: disable=broad-except
+            g.log_stacktrace()
+
+    def drop_resume_points_in_scope(self, tmdb_id, seasons=None, episodes=None):
+        """Before an unwatched mark of a show, a season or ticked seasons / episodes: delete the paused rows of the episodes inside it. WeTrakr's
+        remove/all takes the plays away but keeps every paused row, and the In-Progress lists still show a show with a paused episode (live-probed
+        2026-11-29, seeded show: season and whole-show remove/all both left both paused rows). A show-only DELETE /scrobble/playing answers 400, so
+        one DELETE per paused episode, found by one read of GET /sync/tracking/playing/episodes made now (an action, not a menu build; it also finds a
+        pause made on another device since the last sync). Runs BEFORE the plays go: deleted after, WeTrakr puts the show back on Watching (same probe).
+        seasons / episodes both None = the whole show; seasons = whole season numbers; episodes = {season: [numbers]}. Returns how many were deleted;
+        never raises, and a failed read clears nothing (the unwatched mark itself goes ahead)."""
+        try:
+            show = _int(tmdb_id)
+            if show is None:
+                return 0
+            ok, rows = self.api.get_list("/sync/tracking/playing/episodes")
+            if not ok:
+                g.log("WeTrakr: resume points of the show not read, none cleared", "info")
+                return 0
+            whole = {_int(s) for s in seasons or ()}
+            picked = {_int(s): {_int(n) for n in numbers or ()} for s, numbers in (episodes or {}).items()}
+            everything = seasons is None and episodes is None
+            database = self.database()
+            cleared = 0
+            for row in rows or ():
+                if _int(((row or {}).get("show_ids") or {}).get("tmdb")) != show:
+                    continue
+                season, number = _int(row.get("season_number")), _int(row.get("number"))
+                if season is None or number is None:
+                    continue
+                if not (everything or season in whole or number in picked.get(season, ())):
+                    continue
+                self.api.user_request("DELETE", "/scrobble/playing", body={"show": {"ids": {"tmdb": show}}, "episode": {"season": season, "number": number}})
+                database.remove_bookmark("episode", show, season, number)
+                cleared += 1
+            return cleared
+        except Exception:  # pylint: disable=broad-except
+            g.log_stacktrace()
+            return 0
 
     def _write_through_planned(self, target, planned):
         try:

@@ -823,6 +823,8 @@ def mirror_watched_to_wetrakr(item_information, watched):
         payload = tracking_payload(target, "watched")
         if watched:
             payload["allow_rewatch"] = False  # never a second play for a title WeTrakr already has
+        if not watched:
+            WeTrakrManager("").drop_resume_point(target)  # BEFORE the plays go: WeTrakr keeps a paused row, and puts the show back on Watching if it is deleted after (live-probed 2026-11-29)
         status = _wetrakr_write(api, "/sync/tracking" if watched else "/sync/tracking/remove/all", payload, what)
         if status == "failed":
             return
@@ -853,6 +855,12 @@ def mirror_bulk_unwatched_to_wetrakr(show_tmdb_id, seasons, episodes):
             _wetrakr_menu_log(f"log only: On would send the {what} to WeTrakr: {nested}")
             return
         body = {"shows": [{"ids": {"tmdb": int(show_tmdb_id)}, "status": "watched", "seasons": nested}]}
+        from resources.lib.gui.wetrakr_manager import WeTrakrManager
+
+        # the paused rows of the ticked seasons / episodes go first (3.9.241)
+        WeTrakrManager("").drop_resume_points_in_scope(
+            int(show_tmdb_id), whole_seasons, {s: n for s, n in episodes.items() if int(s) not in whole_seasons}
+        )
         if _wetrakr_write(api, "/sync/tracking/remove/all", body, what) != "failed":
             _wetrakr_reset_watched_stamp()
     except Exception as e:

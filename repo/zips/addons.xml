@@ -134,7 +134,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.239" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.242" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -201,6 +201,14 @@
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
         <news>
+            Changelog 3.9.242
+            [FIX] When the Cross-Service Sync copies a removed movie or episode into WeTrakr, it now also deletes the resume point WeTrakr keeps for it, before the plays go. WeTrakr takes the plays away but keeps that paused row, so a title removed on Trakt, MDBList or Simkl could stay in the WeTrakr In Progress lists. One extra list read per removal run, plus one delete per resume point.
+            Changelog 3.9.241
+            [FIX] Mark Unwatched on a WeTrakr show or season, and the same mark copied to WeTrakr from the Trakt, MDBList or Simkl menu or from the Unwatched Seasons / Episodes pickers, now also deletes the resume points of the episodes inside it. WeTrakr takes the watched plays away but keeps those paused rows, so a show you had unwatched could stay in the WeTrakr In Progress lists (3.9.240 did this for a single movie or episode only).
+            Changelog 3.9.240
+            [FIX] On an episode, the Trakt and MDBList menus no longer offer Unwatched Seasons, only Unwatched Episodes. A show and a season keep both.
+            [FIX] A TV show you have only partly watched now offers Mark Watched and Mark Unwatched together on Trakt, MDBList and Simkl (it offered only Mark Watched, so the whole show could not be marked unwatched in one step). Seasons are unchanged.
+            [FIX] Mark Unwatched on a WeTrakr movie or episode, and the same mark copied to WeTrakr from the Trakt, MDBList or Simkl menu, now also deletes the resume point WeTrakr keeps for it. WeTrakr takes the watched plays away but leaves that paused row, so a show you had unwatched could stay in the WeTrakr In Progress lists.
             Changelog 3.9.239
             [FIX] A failed Trakt write no longer shows 'done': Add to / Remove from Watchlist, Collection and Favorites now check Trakt's answer. On a failure you get 'Failed to update status', the local copy is left alone and nothing is mirrored to MDBList, Simkl or WeTrakr (before, all three happened whatever Trakt answered).
             Changelog 3.9.238

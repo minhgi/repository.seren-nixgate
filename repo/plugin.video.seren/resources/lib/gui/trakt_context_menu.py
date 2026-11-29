@@ -126,6 +126,7 @@ class TraktContextMenu:
             from resources.lib.database.mdblist_sync import MDBListSyncDatabase
 
             info = item_information["info"]
+            partly_watched_show = False
             if item_type in ("movie", "episode"):
                 if item_type == "movie":
                     watched = MDBListSyncDatabase().is_movie_watched(info.get("tmdb_id"))
@@ -142,7 +143,11 @@ class TraktContextMenu:
                 else:
                     watched_count = MDBListSyncDatabase().get_watched_episode_count(info.get("tmdb_id"))
                 watched = total > 0 and watched_count >= total
+                partly_watched_show = item_type == "tvshow" and total > 0 and 0 < watched_count < total
             self.dialog_list.append(g.get_language_string(30955 if watched else 30954))
+            if partly_watched_show:
+                # a show with only some episodes watched can also be marked unwatched as a whole (GitHub issue #15)
+                self.dialog_list.append(g.get_language_string(30955))
             self._handle_unwatched_pickers("mdblist", item_information, item_type)
 
             # Collection and Watchlist (3.9.134), placed after the watched toggle like Trakt's own order (watched, collected,
@@ -265,6 +270,9 @@ class TraktContextMenu:
                 else:
                     watched = SimklSyncDatabase().is_show_fully_watched(info.get("tmdb_id"))
                 self.dialog_list.append(g.get_language_string(31087 if watched else 31086))
+                if item_type == "tvshow" and SimklSyncDatabase().is_show_partly_watched(info.get("tmdb_id")):
+                    # a show with only some episodes watched can also be marked unwatched as a whole (GitHub issue #15)
+                    self.dialog_list.append(g.get_language_string(31087))
             else:
                 self.dialog_list.extend([g.get_language_string(31086), g.get_language_string(31087)])
             self.dialog_list.append(g.get_language_string(31090))
@@ -514,7 +522,11 @@ class TraktContextMenu:
             g.log_stacktrace()
             return
         if has_watched:
-            self.dialog_list.extend([g.get_language_string(31664), g.get_language_string(31665)])
+            # An episode has no seasons to pick: only Unwatched Episodes (show and season items keep both; GitHub issue #15)
+            if item_type == "episode":
+                self.dialog_list.append(g.get_language_string(31665))
+            else:
+                self.dialog_list.extend([g.get_language_string(31664), g.get_language_string(31665)])
 
     def _run_unwatched_picker(self, service, info, kind):
         from resources.lib.modules import unwatched_picker
@@ -542,6 +554,9 @@ class TraktContextMenu:
                 self.dialog_list.append(g.get_language_string(30278))
         elif item_information.get("unwatched_episodes", 0) > 0:
             self.dialog_list.append(g.get_language_string(30278))
+            # A show with only some episodes watched can also be marked unwatched as a whole (GitHub issue #15)
+            if item_type == "tvshow" and (item_information.get("watched_episodes") or 0) > 0:
+                self.dialog_list.append(g.get_language_string(30279))
         else:
             self.dialog_list.append(g.get_language_string(30279))
 
