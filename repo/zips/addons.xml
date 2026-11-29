@@ -134,7 +134,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.233" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.239" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -201,6 +201,83 @@
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
         <news>
+            Changelog 3.9.239
+            [FIX] A failed Trakt write no longer shows 'done': Add to / Remove from Watchlist, Collection and Favorites now check Trakt's answer. On a failure you get 'Failed to update status', the local copy is left alone and nothing is mirrored to MDBList, Simkl or WeTrakr (before, all three happened whatever Trakt answered).
+            Changelog 3.9.238
+            [FIX] Hide Watched now also hides watched titles in your MDBList lists (custom lists, Watchlist, Collection), Simkl Plan to Watch and WeTrakr Plan to Watch, and the pages are cut after the watched titles are hidden: pages are full and Next Page appears only when more titles are left. Watched means watched on Trakt's local data, the same as the checkmarks, so with Cross-Service Sync off a title watched only on MDBList, Simkl or WeTrakr is not hidden. Watched, Completed, Dropped and history lists are unchanged, and with Hide Watched off nothing changes.
+            Changelog 3.9.237
+            [FIX] Trakt custom lists: with Hide Watched on, a page of 20 titles lost its watched ones after the page was cut, so a long list showed a short first page (9 titles) and no Next Page entry, and the rest of the list could not be opened. Watched titles are now left out before the list is cut into pages, so pages are full and Next Page appears only when there are more titles (a last page that was exactly full used to offer an empty next page).
+            [FIX] The add-on information screen showed the changelog only up to 3.9.204; it now shows every version.
+            Changelog 3.9.236
+            [FIX] MDBList Manager &gt; Drop Show now redraws the open list.
+            [FIX] on page 2 and later of a Trakt custom list, Favorites or My Lists, a change you made in the Trakt Manager is no longer hidden by the saved copy of the list.
+            [FIX] Trakt Manager &gt; Clear Progress no longer does nothing, with no message, when Trakt has no saved progress: Seren's own resume point is removed and the list is redrawn. It also says so when Trakt's saved progress cannot be read.
+            Changelog 3.9.235
+            [NEW] the WeTrakr manager on a movie or a show now has Add to Plan to Watch / Remove from Plan to Watch; only the one that applies is shown. Before a title is moved off another WeTrakr list Seren asks. With the Cross-Service Sync WeTrakr menu and watchlist options on, the change is also sent to the Trakt and MDBList watchlists, and an add to Simkl Plan to Watch.
+            [CHANGE] the local copy of your WeTrakr data has a new part for Plan to Watch, so it is built again and read once from WeTrakr after this update.
+            Changelog 3.9.234
+            [NEW] the WeTrakr manager on a movie now has Drop Movie. The movie goes to WeTrakr's Dropped list; if it was watched, its watch history stays. The WeTrakr Dropped Movies list starts with a Restore Dropped Movies entry.
+            [CHANGE] when WeTrakr answers "too many requests", the WeTrakr account window now says that requests are paused and until what time, instead of only Offline.
+            [FIX] the description of Rebuild sync database now names WeTrakr too.
+            Changelog 3.9.233
+            [CHANGE] on a new install WeTrakr starts switched off, like Trakt, MDBList, Simkl, Orion, Easynews and the Local/NAS file scraper. An upgraded install is not changed.
+            Changelog 3.9.232
+            [CHANGE] new defaults for Cross-Service Sync, for a new install and for any option you never changed: "Run when something changes" is Off (it was On), "Removals" is Log only (it was Watchlist and collection), and "MDBList and Simkl resume points" is Log only (it was On). Values you already chose are kept. Log only writes what would be done to the log and changes nothing on the other services.
+            Changelog 3.9.231
+            [NEW] Cross-Service Sync has a new option, MDBList and Simkl resume points (Off, Log only, On; On is the default, so nothing changes until you turn it off). It controls only the copying of resume points between MDBList and Simkl that Trakt does not hold. Before this the only way to stop it was to turn the whole Cross-Service Sync off. Off also stops a point you deleted on one service from being copied back from the other at the next start. Log only writes what would be copied and sends nothing.
+            Changelog 3.9.230
+            [FIX] MDBList and Simkl managers: Mark as Watched / Unwatched now redraws the open list (before, the episode stayed on screen until you left and came back; the MDBList manager redrew only after clearing a resume point). [FIX] Trakt manager: Add / Remove Show to / from Collection on a season now also reaches the MDBList collection and the WeTrakr library (it changed only Trakt).
+            Changelog 3.9.229
+            [FIX] WeTrakr manager: Set as Watched / Set as Unwatched now copies the mark to Trakt, MDBList and Simkl right away. It used to wait behind the list refresh, which holds for up to 2 minutes while you are inside a plugin list, so the copy arrived about 2 minutes late and was lost if Kodi was closed or you left in that time. The Trakt, MDBList and Simkl managers already worked in this order. A failed copy no longer skips the refresh.
+            Changelog 3.9.228
+            [FIX] Changelog wording only: the 3.9.227 entry no longer names TMDb Helper's version number. No code change.
+            Changelog 3.9.227
+            [FIX] Cross-Service Sync: the order added in 3.9.225, which uses Simkl last as the source when an item is on more than one service, now applies to watched episodes only (it exists because Simkl can number episodes differently). Movies, the watchlist and the collection use the same order as before that version.
+            Changelog 3.9.226
+            [FIX] Cross-Service Sync: fixes the Simkl season numbering check. The earlier check only compared how many episodes a season has (2 apart or less passed), so the versions before this one overstated what it protected: where Simkl splits a two-part episode, the season passed although every later episode number was shifted. Each episode is now checked on its own, by title and air date, before it is copied to or from Simkl, before an un-watch is carried to or from Simkl, before a single episode watched or un-watched mark is sent to Simkl, and before a resume point is copied between MDBList and Simkl. A number that does not match, or cannot be checked, is not synced. Removing a whole season on Simkl still compares episode counts, and season watched marks are sent unchecked, as before. Marks and removals made by earlier versions are not changed or repaired. The resume points Seren reads from Simkl for its own use are not checked.
+            Changelog 3.9.225
+            [FIX] Cross-Service Sync: the Simkl season numbering check now also covers what comes FROM Simkl. An episode watched on Simkl is copied to the other services, and an episode un-watched on Simkl is removed from them, only when Simkl numbers that season the same way. Otherwise the watch stays on Simkl only, or the other services keep the episode (it is not copied back to Simkl). Anime episodes already converted to TMDb numbers are not affected, and for un-watches only episodes another service holds are looked up. If the check cannot be made, it waits for a later run; after 7 days of failed checks the copy is not sent and the un-watch is not carried over. All checks share the limit of 40 shows per run, so a large backlog takes several runs.
+            Changelog 3.9.224
+            [FIX] Cross-Service Sync: an episode removal is sent to Simkl by the background sync only when Simkl numbers that season the same way. Otherwise the episode stays watched on Simkl (the other services still get the removal, and it is not copied back). If the check cannot be made, the removal from Simkl waits (given up after 7 days of failed checks, and the episode then stays on Simkl).
+            Changelog 3.9.223
+            [FIX] Cross-Service Sync: an episode is copied to Simkl by the background sync only when Simkl numbers that season the same way. Specials and shows Simkl cannot match are not sent. If the check cannot be made, the episode waits for a later run (given up after 7 days without a successful check). At most 40 shows are looked up per run. Episodes copied by earlier versions are not checked.
+            Changelog 3.9.222
+            [FIX] Cross-Service Sync: an episode marked watched from a menu is copied to Simkl only when Simkl numbers that season the same way. Specials, shows Simkl cannot match and a failed check are not copied to Simkl; the other services still get the mark.
+            Changelog 3.9.221
+            [FIX] Cross-Service Sync: removing an episode, or items picked in the unwatched lists, is copied to Simkl only when Simkl numbers those seasons the same way (seasons were already checked).
+            Changelog 3.9.220
+            [CHANGE] WeTrakr: fewer requests while nothing happens (its daily limit is shared by all users). Seren's background WeTrakr sync runs every second cycle (about every half hour), the Cross-Service Sync's check for changes made elsewhere every 30 minutes instead of 15, and a sync run reads the activity once.
+            [FIX] WeTrakr: after a "too many requests" answer every part of Seren stays quiet until WeTrakr's reset (one request after each Kodi start), not only the process that got it.
+            Changelog 3.9.219
+            [FIX] MDBList manager: a loading spinner shows while the watched data is read again after a season is set watched or unwatched.
+            Changelog 3.9.218
+            [FIX] MDBList: after a season is set watched or unwatched (in the MDBList manager, or by a copy from another menu) the watched data is read again, so the season's menu offers the right option straight away.
+            Changelog 3.9.217
+            [FIX] Cross-Service Sync: removing a season's watched mark is now copied to Simkl only when Simkl numbers that season the same way (Simkl numbers some shows differently, so another season could have been removed there).
+            Changelog 3.9.216
+            [NEW] New setting "Simkl ratings" (Off / Log only, the default / On): a movie or show rating you give or remove in the WeTrakr manager is also sent to Simkl. Because a rating can mark a title watched on Simkl, it is sent only for a movie Simkl lists as completed or a show already on a Simkl list (Simkl is asked right before sending). Not season or episode ratings. Needs Cross-Service Sync and "WeTrakr ratings" On.
+            Changelog 3.9.215
+            [NEW] New setting "WeTrakr menu actions" (Off / Log only, the default / On): Mark as Watched or Unwatched in the Trakt, MDBList or Simkl manager, and their watchlist and collection changes, are also sent to WeTrakr; Set as Watched or Unwatched in the WeTrakr manager goes to Trakt, MDBList and Simkl. The Unwatched Seasons / Episodes lists include WeTrakr. A title already on a WeTrakr list is not moved to the watchlist, and a library copy you made on WeTrakr is never removed. Needs watched marks with WeTrakr On and Cross-Service Sync On; lists also need the WeTrakr watchlist and collection setting On.
+            Changelog 3.9.214
+            [NEW] New setting "WeTrakr ratings" (Off / Log only, the default / On): a rating you give or remove from the add-on menu on Simkl is also sent to WeTrakr, and one given or removed on WeTrakr to Trakt and MDBList (not season ratings, never to Simkl). Existing ratings are not copied. Needs watched marks with WeTrakr On.
+            Changelog 3.9.213
+            [FIX] WeTrakr two-way, first run after updating: a watched mark the old one-way copy had sent to WeTrakr, and that you have since removed on the other services, is no longer copied back to them; it stays on WeTrakr. A copy made before the one-way copy kept a record of what it sent cannot be told apart and is still copied.
+            Changelog 3.9.212
+            [FIX] WeTrakr resume points: when Trakt lists the same title twice, the newest point is now the one uploaded.
+            Changelog 3.9.211
+            [NEW] New setting "WeTrakr resume points" (Off / Log only, the default / On): uploads the resume points Trakt holds to WeTrakr. No play is logged; WeTrakr keeps a position that is the same or newer and takes none for a watched title. Needs watched marks with WeTrakr On.
+            Changelog 3.9.210
+            [FIX] Watchlist and collection sync: a title copied into a Trakt or MDBList collection now keeps the date it was collected (before, it was dated the moment it was copied), and titles copied from the WeTrakr library keep their date too. Entries already copied are not changed.
+            Changelog 3.9.209
+            [FIX] With "WeTrakr watchlist and collection" On, a library change made on WeTrakr can now start a sync (it reads WeTrakr's library timestamps).
+            Changelog 3.9.208
+            [NEW] New setting "WeTrakr watchlist and collection" (Off / Log only, the default / On; needs watched marks with WeTrakr On): On adds WeTrakr to the watchlist sync (its planning list) and the collection sync (its library). A title WeTrakr already has on another list is never moved to planning, and moving off planning is not treated as a removal. The sync only removes library copies it made itself.
+            Changelog 3.9.207
+            [FIX] The log message written when WeTrakr joins the sync (and the Log only preview) no longer counts, as "to be sent to WeTrakr", Simkl placeholder episodes that are never sent. What is synced is unchanged.
+            Changelog 3.9.206
+            [FIX] copies made by the sync keep the date you watched the title. MDBList was sent no date, so it recorded the time of the copy, and because the newest date won, titles sent to Trakt in a later run could get that time too. MDBList is now sent the date, and every copy uses the date of the service it is copied from. Dates already written are not changed.
+            Changelog 3.9.205
+            [NEW] Cross-Service Sync: with 'Watched marks with WeTrakr' set to On, WeTrakr is now a full part of the watched movie and episode sync, not a one-way copy. What you watch on WeTrakr is copied to the other services (the first run also copies what only WeTrakr has), unwatching works both ways when the removals setting is 'also watched history' (also for marks you made on WeTrakr yourself), and WeTrakr counts as one of the two services the sync needs. Watchlist, collection, ratings and resume points are not part of this yet. If your setting is already On, this starts with the first sync run after the update; choose Log only first to see in the log what would be copied.
             Changelog 3.9.204
             [FIX] Full scrape fallback - the full scrape that follows a thin normal scrape ran with nothing on screen: its progress window was closed again a fraction of a second after it opened, because the first scrape's window was still being taken down. Seren now waits until the old window is gone, so the full scrape is shown like any other scrape. The "Only N sources found - running a full scrape" notice stays on screen for 8 seconds as a pop-up and, with the default (Fancy) scraper display, as a line in the scrape window.
             Changelog 3.9.203

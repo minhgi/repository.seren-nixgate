@@ -362,11 +362,23 @@ class TraktContextMenu:
                         "method": manager.mark_unwatched,
                         "info_key": "info",
                     }
-                if wetrakr_target[0] == "show":  # 3.9.194: Put on hold / Drop Show, shows only, one way (restore from the On Hold / Dropped Shows list)
+                if wetrakr_target[0] in ("show", "movie"):  # 3.9.235: Plan to Watch, the entry that applies by the local copy
+                    planned = wetrakr_manager.planned_gate(wetrakr_db, wetrakr_target)
+                    plan_text = g.get_language_string(wetrakr_manager.STR_PLAN_REMOVE if planned else wetrakr_manager.STR_PLAN_ADD)
+                    self.dialog_list.append(plan_text)
+                    options[plan_text] = {
+                        "method": manager.remove_from_planning if planned else manager.add_to_planning,
+                        "info_key": "info",
+                    }
+                if wetrakr_target[0] == "show":  # 3.9.194: Put on hold, shows only (WeTrakr refuses it on a movie), one way (restore from the On Hold list)
                     self.dialog_list.append(g.get_language_string(wetrakr_manager.STR_HOLD))
                     options[g.get_language_string(wetrakr_manager.STR_HOLD)] = {"method": manager.put_on_hold, "info_key": "info"}
-                    self.dialog_list.append(g.get_language_string(wetrakr_manager.STR_DROP))
-                    options[g.get_language_string(wetrakr_manager.STR_DROP)] = {"method": manager.drop_show, "info_key": "info"}
+                if wetrakr_target[0] in ("show", "movie"):  # Drop: one way, restore from the Dropped Shows / Dropped Movies list (movies 3.9.234)
+                    drop_text = g.get_language_string(
+                        wetrakr_manager.STR_DROP_MOVIE if wetrakr_target[0] == "movie" else wetrakr_manager.STR_DROP
+                    )
+                    self.dialog_list.append(drop_text)
+                    options[drop_text] = {"method": manager.drop_show, "info_key": "info"}
                 rate_text = wetrakr_manager.rate_label(wetrakr_db, wetrakr_target)  # 'Change rating (WeTrakr: X)' from the local copy while rated
                 self.dialog_list.append(rate_text)
                 options[rate_text] = {"method": manager.rate, "info_key": "info"}
@@ -581,6 +593,12 @@ class TraktContextMenu:
         return False
 
     @staticmethod
+    def _list_pages_changed():
+        from resources.lib.database.trakt_sync import mark_list_pages_stale
+
+        mark_list_pages_stale()
+
+    @staticmethod
     def _info_to_trakt_object(item_information, force_show=False):
         if force_show and item_information["mediatype"] in ("season", "episode"):
             ids = [{"ids": {"trakt": item_information["trakt_show_id"]}}]
@@ -697,8 +715,19 @@ class TraktContextMenu:
         g.container_refresh()
         g.trigger_widget_refresh()
 
+    def _trakt_write_failed(self, response, what):
+        """True when Trakt did not take a write (3.9.239). These actions used to show 'done', mark the local copy and mirror to the other
+        services whatever Trakt answered; now a failed answer (no response, or HTTP 400 and up) says so and changes nothing."""
+        if response is not None and response.ok:
+            return False
+        g.log(f"Trakt {what} failed: HTTP {getattr(response, 'status_code', None)}", "error")
+        g.notification(f"{g.ADDON_NAME}: {g.get_language_string(30286)}", g.get_language_string(30287))
+        return True
+
     def _add_to_collection(self, item_information):
-        self.trakt_api.post("sync/collection", self._info_to_trakt_object(item_information, True))
+        response = self.trakt_api.post("sync/collection", self._info_to_trakt_object(item_information, True))
+        if self._trakt_write_failed(response, "add to collection"):
+            return
 
         if item_information["mediatype"] == "movie":
             from resources.lib.database.trakt_sync.movies import TraktSyncDatabase
@@ -720,7 +749,9 @@ class TraktContextMenu:
         g.trigger_widget_refresh()
 
     def _remove_from_collection(self, item_information):
-        self.trakt_api.post("sync/collection/remove", self._info_to_trakt_object(item_information, True))
+        response = self.trakt_api.post("sync/collection/remove", self._info_to_trakt_object(item_information, True))
+        if self._trakt_write_failed(response, "remove from collection"):
+            return
 
         if item_information["mediatype"] == "movie":
             from resources.lib.database.trakt_sync.movies import TraktSyncDatabase
@@ -743,7 +774,9 @@ class TraktContextMenu:
         g.trigger_widget_refresh()
 
     def _add_to_watchlist(self, item_information):
-        self.trakt_api.post("sync/watchlist", self._info_to_trakt_object(item_information, True))
+        response = self.trakt_api.post("sync/watchlist", self._info_to_trakt_object(item_information, True))
+        if self._trakt_write_failed(response, "add to watchlist"):
+            return
 
         if item_information["mediatype"] == "movie":
             from resources.lib.database.trakt_sync.movies import TraktSyncDatabase
@@ -765,7 +798,9 @@ class TraktContextMenu:
         g.trigger_widget_refresh()
 
     def _remove_from_watchlist(self, item_information):
-        self.trakt_api.post("sync/watchlist/remove", self._info_to_trakt_object(item_information, True))
+        response = self.trakt_api.post("sync/watchlist/remove", self._info_to_trakt_object(item_information, True))
+        if self._trakt_write_failed(response, "remove from watchlist"):
+            return
 
         if item_information["mediatype"] == "movie":
             from resources.lib.database.trakt_sync.movies import TraktSyncDatabase
@@ -797,6 +832,9 @@ class TraktContextMenu:
             )
             return
 
+        if self._trakt_write_failed(response, "add to favorites"):
+            return
+
         if item_information["mediatype"] == "movie":
             from resources.lib.database.trakt_sync.movies import TraktSyncDatabase
 
@@ -811,10 +849,13 @@ class TraktContextMenu:
             f"{g.ADDON_NAME}: {g.get_language_string(30286)}",
             g.get_language_string(30991),
         )
+        self._list_pages_changed()
         g.trigger_widget_refresh()
 
     def _remove_from_favorites(self, item_information):
-        self.trakt_api.post("sync/favorites/remove", self._info_to_trakt_object(item_information, True))
+        response = self.trakt_api.post("sync/favorites/remove", self._info_to_trakt_object(item_information, True))
+        if self._trakt_write_failed(response, "remove from favorites"):
+            return
 
         if item_information["mediatype"] == "movie":
             from resources.lib.database.trakt_sync.movies import TraktSyncDatabase
@@ -826,6 +867,7 @@ class TraktContextMenu:
             trakt_id = self._get_show_id(item_information)
             TraktSyncDatabase().mark_show_favorited(trakt_id, False)
 
+        self._list_pages_changed()
         g.container_refresh()
         g.notification(
             f"{g.ADDON_NAME}: {g.get_language_string(30286)}",
@@ -898,6 +940,7 @@ class TraktContextMenu:
             mediatype = "movie" if item_information["mediatype"] == "movie" else "show"
             lookup_id = item_information["trakt_id"] if mediatype == "movie" else self._get_show_id(item_information)
             TraktSyncDatabase().add_list_membership(target_id, lookup_id, mediatype)
+            self._list_pages_changed()
         g.notification(
             f"{g.ADDON_NAME}: {g.get_language_string(30286)}",
             g.get_language_string(30294).format(target_name),
@@ -929,6 +972,7 @@ class TraktContextMenu:
         lookup_id = item_information["trakt_id"] if mediatype == "movie" else self._get_show_id(item_information)
         TraktSyncDatabase().remove_list_membership(selection["trakt_id"], lookup_id, mediatype)
 
+        self._list_pages_changed()
         g.container_refresh()
         g.notification(
             f"{g.ADDON_NAME}: {g.get_language_string(30286)}",
@@ -1026,6 +1070,7 @@ class TraktContextMenu:
             f"{g.ADDON_NAME}: {self.header_text}",
             g.get_language_string(31494),
         )
+        self._list_pages_changed()
         g.container_refresh()
         g.trigger_widget_refresh()
 
@@ -1049,6 +1094,7 @@ class TraktContextMenu:
             f"{g.ADDON_NAME}: {self.header_text}",
             g.get_language_string(31496).format(target.get("name", "")),
         )
+        self._list_pages_changed()
         g.container_refresh()
         g.trigger_widget_refresh()
 
@@ -1094,9 +1140,15 @@ class TraktContextMenu:
 
     def _remove_playback_history(self, item_information):
         media_type = "episode" if item_information["mediatype"] != "movie" else "movie"
-        progress = self.trakt_api.get_json(f"sync/playback/{media_type}s")
-        if len(progress) == 0:
+        # 3.9.236: every page, and a failed read (None) is told apart from "no resume point on Trakt": nothing saved there used to end
+        # here with no message, leaving Seren's own resume point and the list as they were
+        pages = self.trakt_api.get_all_pages_json_complete(
+            f"sync/playback/{media_type}s", timeout=60, limit=50, ignore_cache=True
+        )
+        if pages is None:
+            g.notification(f"{g.ADDON_NAME}: {g.get_language_string(30286)}", g.get_language_string(30287))
             return
+        progress = [entry for page in pages for entry in page or []]
         if media_type == "movie":
             progress_ids = [i["playback_id"] for i in progress if i["trakt_id"] == item_information["trakt_id"]]
         else:
@@ -1313,6 +1365,8 @@ class TraktContextMenu:
             f"{g.ADDON_NAME}: {self.header_text}",
             g.get_language_string(31545),
         )
+        g.container_refresh()  # 3.9.236: Next Up and In Progress leave dropped shows out, the open list is read again
+        g.trigger_widget_refresh()
 
     def _mdblist_clear_playback_entries(self, item_information):
         # No notification/refresh here - mark_watched clears silently while Clear Progress reports success/failure.

@@ -176,6 +176,13 @@ class WeTrakrAPI:
             g.log(f"WeTrakr {method} {path}: HTTP 429, no requests for {wait}s", "warning")
         return response
 
+    def paused_text(self):
+        """What the account window calls an HTTP 429 pause; "" while requests may be sent."""
+        if not self._blocked():
+            return ""
+        until = g.get_float_runtime_setting(BLOCKED_UNTIL_KEY, 0.0)
+        return f"WeTrakr asked for no requests until {time.strftime('%H:%M', time.localtime(until))}: too many requests"
+
     @staticmethod
     def _blocked():
         """True while an HTTP 429 asks for silence. Shared by every Seren process (each sync, poll and menu runs on its own), and a
@@ -466,7 +473,13 @@ class WeTrakrAPI:
             if g.get_setting(STATUS_KEY, ""):
                 items.append(f"Sign-in:  {g.get_setting(STATUS_KEY)}")
             online = self.get_json("/sync/last_activities") is not None
-            items.append("Status:  Online" if online else "Status:  Offline (WeTrakr unreachable or the sign-in was rejected)")
+            paused = "" if online else self.paused_text()
+            if online:
+                items.append("Status:  Online")
+            elif paused:
+                items.append(f"Status:  Paused ({paused})")
+            else:
+                items.append("Status:  Offline (WeTrakr unreachable or the sign-in was rejected)")
             xbmcgui.Dialog().select(title, items)
         except Exception as e:
             g.log(f"WeTrakr account_info_to_dialog error: {type(e).__name__}: {e}", "error")

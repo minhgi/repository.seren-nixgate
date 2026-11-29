@@ -910,6 +910,50 @@ def mirror_watchlist_to_wetrakr(item_information, remove):
         g.log(f"cross_sync: failed to mirror a watchlist change to wetrakr: {e}", "error")
 
 
+def mirror_watchlist_from_wetrakr(item_information, remove):
+    """Add to / remove from Plan to Watch in the WeTrakr manager goes to the Trakt and MDBList watchlists, and an add to Simkl Plan to Watch (a
+    removal is not sent to Simkl: its only removal clears every status). Nothing here sends anything back to WeTrakr (no echo)."""
+    try:
+        mode = _wetrakr_menu_list_mode()
+        if not mode:
+            return
+        if mode == 1:
+            what = f"watchlist {'removal' if remove else 'add'} for {item_information.get('mediatype')} {item_information.get('tmdb_id')}"
+            _wetrakr_menu_log(f"log only: On would send the {what} to Trakt and MDBList" + ("" if remove else " and Simkl"))
+            return
+    except Exception as e:
+        g.log(f"cross_sync: failed to mirror a watchlist change from wetrakr: {e}", "error")
+        return
+    for target in _targets("wetrakr"):
+        try:
+            if target == "trakt":
+                from resources.lib.indexers.trakt import TraktAPI
+
+                payload = _ids_payload(item_information)
+                if payload is not None:
+                    TraktAPI().post_json("sync/watchlist/remove" if remove else "sync/watchlist", payload)
+            elif target == "mdblist":
+                from resources.lib.indexers.mdblist import MDBListAPI
+
+                payload = _mdblist_flat_payload(item_information)
+                if payload is not None:
+                    MDBListAPI().post_json(f"watchlist/items/{'remove' if remove else 'add'}", payload)
+            elif target == "simkl" and not remove:
+                from resources.lib.indexers.simkl import SimklAPI
+
+                if _simkl_movie_watched(item_information):
+                    g.log(
+                        f"cross_sync: movie {item_information.get('tmdb_id')} is watched on Simkl - not moved to Plan to Watch",
+                        "info",
+                    )
+                    continue
+                payload = _simkl_status_payload(item_information, "plantowatch")
+                if payload is not None:
+                    SimklAPI().post_json("sync/add-to-list", payload)
+        except Exception as e:
+            g.log(f"cross_sync: failed to mirror a watchlist change from wetrakr to {target}: {e}", "error")
+
+
 def _wetrakr_in_library(api, kind, tmdb_id):
     """True / False whether the WeTrakr library holds the title; None when that cannot be told (a page failed or rows are missing)."""
     page, pages, rows_read, total = 1, 1, 0, None

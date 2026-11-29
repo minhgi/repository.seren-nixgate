@@ -34,6 +34,17 @@ STR_HOLD = 31755  # "Put on hold (WeTrakr)" (3.9.194)
 STR_DROP = 31756  # "Drop Show (WeTrakr)"
 STR_DONE_HOLD = 31757
 STR_DONE_DROP = 31758
+STR_DROP_MOVIE = 31791  # "Drop Movie (WeTrakr)" (3.9.234)
+STR_DONE_DROP_MOVIE = 31792
+STR_PLAN_ADD = 31793  # "Add to Plan to Watch (WeTrakr)" (3.9.235)
+STR_PLAN_REMOVE = 31794
+STR_DONE_PLAN_ADD = 31795
+STR_DONE_PLAN_REMOVE = 31796
+STR_PLAN_MOVE = 31797  # the question asked before a title is moved off another list
+# The lists an add to Plan to Watch takes a title off, by title type. A movie: Dropped (either list takes it off the other); a watched movie stays
+# watched and is on both lists, a paused movie keeps its resume point (all live-probed 2026-11-28). A show moves from the list it is on.
+PLANNING_CHECK_LISTS = {"movie": ("dropped",), "show": ("watching", "waiting", "watched", "hold", "dropped")}
+LIST_NAMES = {"watching": "Watching", "waiting": "Waiting", "watched": "Watched", "hold": "On Hold", "dropped": "Dropped"}
 STR_RATE_CHANGE = 31736  # "Change rating (WeTrakr: {})": the Rate entry while the local copy holds a rating (3.9.178)
 
 
@@ -158,6 +169,15 @@ def rating_payload(target, rating=None):
     return {"shows": [{"ids": ids, "seasons": [{"number": season, "episodes": [{"number": episode, **extra}]}]}]}
 
 
+def planned_gate(db, target):
+    """True when the LOCAL copy has the movie / show on Plan to Watch (no request): the manager then offers Remove, else Add. A copy that
+    cannot be read, or was never read, offers Add (WeTrakr answers 'existing' for a title already there)."""
+    try:
+        return bool(db.is_planned(target[0], target[1]))
+    except Exception:  # pylint: disable=broad-except
+        return False
+
+
 def watched_gate(db, target, episode_total=0):
     """(offer Set as watched, offer Set as unwatched), from the LOCAL copy only (no request).
 
@@ -264,12 +284,72 @@ class WeTrakrManager:
                 g.log_stacktrace()  # a failed mirror must not skip the refresh below
         self._refresh()
 
+    def _write_through_planned(self, target, planned):
+        try:
+            self.database().set_planned(target[0], target[1], planned)
+        except Exception:  # pylint: disable=broad-except
+            g.log_stacktrace()
+
+    def _list_holding(self, target):
+        """(checked, list or None): which list, of those an add would take the title off, has it now. checked False = a list could not be read"""
+        kind, tmdb_id = target[0], target[1]
+        for status in PLANNING_CHECK_LISTS[kind]:
+            ok, rows = self.api.get_list(f"/sync/tracking/{status}/{kind}s")
+            if not ok:
+                return False, None
+            if any(_int(((row or {}).get("ids") or {}).get("tmdb")) == tmdb_id for row in rows):
+                return True, status
+        return True, None
+
+    def set_planning(self, info, remove):
+        """3.9.235: add a movie / show to WeTrakr's Plan to Watch list, or remove it (the removal names that list only: plays stay). Before an add,
+        the lists it would take the title off are read and the user is asked; if one cannot be read, nothing is sent."""
+        target = target_of(info)
+        if target is None or target[0] not in ("movie", "show"):
+            return
+        payload = tracking_payload(target, "planning")
+        if remove:
+            status, _ = self._write("POST", "/sync/tracking/remove", payload)
+        else:
+            checked, holding = self._list_holding(target)
+            if not checked:
+                self._notify(STR_FAILED)
+                return
+            if holding and not xbmcgui.Dialog().yesno(
+                f"{g.ADDON_NAME}: {self.header}", g.get_language_string(STR_PLAN_MOVE).format(LIST_NAMES[holding])
+            ):
+                return
+            status, _ = self._write("POST", "/sync/tracking", payload)
+        if status == "failed":
+            self._notify(STR_FAILED)
+            return
+        self._write_through_planned(target, not remove)  # done, or already so on WeTrakr: the local copy holds what WeTrakr holds
+        if status == "already":
+            self._notify(STR_ALREADY)
+        else:
+            self._notify(STR_DONE_PLAN_REMOVE if remove else STR_DONE_PLAN_ADD)
+            try:  # before the refresh, like the watched mirror (3.9.229)
+                from resources.lib.modules import cross_sync
+
+                cross_sync.mirror_watchlist_from_wetrakr(info, remove)
+            except Exception:  # pylint: disable=broad-except
+                g.log_stacktrace()
+        self._refresh()
+
+    def add_to_planning(self, info):
+        self.set_planning(info, False)
+
+    def remove_from_planning(self, info):
+        self.set_planning(info, True)
+
     def _write_through_watched(self, target, watched):
         """A movie / an episode in the local copy at once (a show / a season is left to the read that follows). A title set as watched must
         not keep a resume point: WeTrakr drops its paused row itself when a play is logged, so only the local row is cleared."""
         kind, tmdb_id, season, episode = target
         if kind not in ("movie", "episode"):
             return
+        if watched and kind == "movie":
+            self._write_through_planned(target, False)  # WeTrakr takes a movie off Plan to Watch when it is watched
         try:
             db = self.database()
             if watched:
@@ -311,15 +391,17 @@ class WeTrakrManager:
 
     def _set_show_status(self, info, status, done_string):
         """3.9.194: put a show on WeTrakr's On Hold / Dropped list (one way, like MDBList's Drop Show: the way back is the Restore entry of the
-        On Hold / Dropped Shows list). POST /sync/tracking moves the show to that list and keeps its plays (live-probed 2026-11-25); a show already
-        on that list is answered under `existing`, which read_outcome reports as 'already'. Shows only."""
+        On Hold / Dropped list). POST /sync/tracking moves the show to that list and keeps its plays (live-probed 2026-11-25); a show already
+        on that list is answered under `existing`, which read_outcome reports as 'already'. Shows, and for Dropped (3.9.234) movies too: WeTrakr
+        refuses hold on a movie. A watched movie that is dropped keeps its plays and is then on both lists (live-probed 2026-11-28)."""
         target = target_of(info)
-        if target is None or target[0] != "show":
+        if target is None or target[0] not in (("show", "movie") if status == "dropped" else ("show",)):
             return
         status_code, _ = self._write("POST", "/sync/tracking", tracking_payload(target, status))
         if status_code == "failed":
             self._notify(STR_FAILED)
             return
+        self._write_through_planned(target, False)  # a title moved to this list is off Plan to Watch
         self._notify(STR_ALREADY if status_code == "already" else done_string)
         self._refresh()
 
@@ -327,7 +409,9 @@ class WeTrakrManager:
         self._set_show_status(info, "hold", STR_DONE_HOLD)
 
     def drop_show(self, info):
-        self._set_show_status(info, "dropped", STR_DONE_DROP)
+        target = target_of(info)
+        movie = target is not None and target[0] == "movie"
+        self._set_show_status(info, "dropped", STR_DONE_DROP_MOVIE if movie else STR_DONE_DROP)
 
     def rate(self, info):
         target = target_of(info)

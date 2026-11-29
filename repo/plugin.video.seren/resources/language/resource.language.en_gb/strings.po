@@ -6919,8 +6919,8 @@ msgstr "Rebuild Database"
 
 #: /resources/lib/gui/homeMenu.py
 msgctxt "#31498"
-msgid "Remove all information in your connected services' sync databases (Trakt, MDBList, Simkl) and force a re-sync of each"
-msgstr "Remove all information in your connected services' sync databases (Trakt, MDBList, Simkl) and force a re-sync of each"
+msgid "Remove all information in your connected services' sync databases (Trakt, MDBList, Simkl, WeTrakr) and force a re-sync of each"
+msgstr "Remove all information in your connected services' sync databases (Trakt, MDBList, Simkl, WeTrakr) and force a re-sync of each"
 
 msgctxt "#31499"
 msgid "Disable Seeking"
@@ -8176,8 +8176,8 @@ msgid "WeTrakr menu actions"
 msgstr "WeTrakr menu actions"
 
 msgctxt "#31782"
-msgid "On carries Mark as Watched or Unwatched from the Trakt, MDBList or Simkl manager to WeTrakr, and Set as Watched or Unwatched from the WeTrakr manager to those three. Watchlist and collection changes made in the Trakt or Simkl manager also go to WeTrakr, if WeTrakr watchlist and collection is On. A title already on a WeTrakr list is not moved to the watchlist, and a library copy you made on WeTrakr is never removed. Needs watched marks with WeTrakr set to On. Log only writes what the manager would send to the log; it sends nothing, but the background sync still works as set."
-msgstr "On carries Mark as Watched or Unwatched from the Trakt, MDBList or Simkl manager to WeTrakr, and Set as Watched or Unwatched from the WeTrakr manager to those three. Watchlist and collection changes made in the Trakt or Simkl manager also go to WeTrakr, if WeTrakr watchlist and collection is On. A title already on a WeTrakr list is not moved to the watchlist, and a library copy you made on WeTrakr is never removed. Needs watched marks with WeTrakr set to On. Log only writes what the manager would send to the log; it sends nothing, but the background sync still works as set."
+msgid "On carries Mark as Watched or Unwatched from the Trakt, MDBList or Simkl manager to WeTrakr, and Set as Watched or Unwatched from the WeTrakr manager to those three. Watchlist and collection changes made in the Trakt or Simkl manager also go to WeTrakr, and Plan to Watch changes made in the WeTrakr manager go to Trakt and MDBList (an add also to Simkl), if WeTrakr watchlist and collection is On. A title already on a WeTrakr list is not moved to the watchlist, and a library copy you made on WeTrakr is never removed. Needs watched marks with WeTrakr set to On. Log only writes what the manager would send to the log; it sends nothing, but the background sync still works as set."
+msgstr "On carries Mark as Watched or Unwatched from the Trakt, MDBList or Simkl manager to WeTrakr, and Set as Watched or Unwatched from the WeTrakr manager to those three. Watchlist and collection changes made in the Trakt or Simkl manager also go to WeTrakr, and Plan to Watch changes made in the WeTrakr manager go to Trakt and MDBList (an add also to Simkl), if WeTrakr watchlist and collection is On. A title already on a WeTrakr list is not moved to the watchlist, and a library copy you made on WeTrakr is never removed. Needs watched marks with WeTrakr set to On. Log only writes what the manager would send to the log; it sends nothing, but the background sync still works as set."
 
 msgctxt "#31783"
 msgid "Simkl ratings"
@@ -8194,3 +8194,47 @@ msgstr "MDBList and Simkl resume points"
 msgctxt "#31786"
 msgid "On copies a resume point (a paused movie or episode) that only MDBList or only Simkl holds to the other one on every Cross-Service Sync run. Points Trakt holds are handled separately and are not affected. Anime and points outside 4 to 96 % are never copied. Log only writes what would be copied to the log and sends nothing. Off stops this copying only: a resume point you delete on one service is no longer copied back from the other at the next start, and the other Cross-Service Sync options keep working."
 msgstr "On copies a resume point (a paused movie or episode) that only MDBList or only Simkl holds to the other one on every Cross-Service Sync run. Points Trakt holds are handled separately and are not affected. Anime and points outside 4 to 96 % are never copied. Log only writes what would be copied to the log and sends nothing. Off stops this copying only: a resume point you delete on one service is no longer copied back from the other at the next start, and the other Cross-Service Sync options keep working."
+
+msgctxt "#31787"
+msgid "Restore Dropped Movies (WeTrakr)"
+msgstr "Restore Dropped Movies (WeTrakr)"
+
+msgctxt "#31788"
+msgid "Select dropped movies to restore"
+msgstr "Select dropped movies to restore"
+
+msgctxt "#31789"
+msgid "No dropped movies to restore"
+msgstr "No dropped movies to restore"
+
+msgctxt "#31790"
+msgid "{} movie(s) restored"
+msgstr "{} movie(s) restored"
+
+msgctxt "#31791"
+msgid "Drop Movie (WeTrakr)"
+msgstr "Drop Movie (WeTrakr)"
+
+msgctxt "#31792"
+msgid "Movie dropped on WeTrakr"
+msgstr "Movie dropped on WeTrakr"
+
+msgctxt "#31793"
+msgid "Add to Plan to Watch (WeTrakr)"
+msgstr "Add to Plan to Watch (WeTrakr)"
+
+msgctxt "#31794"
+msgid "Remove from Plan to Watch (WeTrakr)"
+msgstr "Remove from Plan to Watch (WeTrakr)"
+
+msgctxt "#31795"
+msgid "Added to Plan to Watch on WeTrakr"
+msgstr "Added to Plan to Watch on WeTrakr"
+
+msgctxt "#31796"
+msgid "Removed from Plan to Watch on WeTrakr"
+msgstr "Removed from Plan to Watch on WeTrakr"
+
+msgctxt "#31797"
+msgid "This title is on your WeTrakr {} list. Adding it to Plan to Watch moves it off that list. Continue?"
+msgstr "This title is on your WeTrakr {} list. Adding it to Plan to Watch moves it off that list. Continue?"

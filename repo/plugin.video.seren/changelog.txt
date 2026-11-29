@@ -1,3 +1,27 @@
+[B]3.9.239[/B]
+[FIX] A failed Trakt write no longer shows 'done': Add to / Remove from Watchlist, Collection and Favorites now check Trakt's answer. On a failure you get 'Failed to update status', the local copy is left alone and nothing is mirrored to MDBList, Simkl or WeTrakr (before, all three happened whatever Trakt answered).
+
+[B]3.9.238[/B]
+[FIX] Hide Watched now also hides watched titles in your MDBList lists (custom lists, Watchlist, Collection), Simkl Plan to Watch and WeTrakr Plan to Watch, and the pages are cut after the watched titles are hidden: pages are full and Next Page appears only when more titles are left. Watched means watched on Trakt's local data, the same as the checkmarks, so with Cross-Service Sync off a title watched only on MDBList, Simkl or WeTrakr is not hidden. Watched, Completed, Dropped and history lists are unchanged, and with Hide Watched off nothing changes.
+
+[B]3.9.237[/B]
+[FIX] Trakt custom lists: with Hide Watched on, a page of 20 titles lost its watched ones after the page was cut, so a long list showed a short first page (9 titles) and no Next Page entry, and the rest of the list could not be opened. Watched titles are now left out before the list is cut into pages, so pages are full and Next Page appears only when there are more titles (a last page that was exactly full used to offer an empty next page).
+[FIX] The add-on information screen showed the changelog only up to 3.9.204; it now shows every version.
+
+[B]3.9.236[/B]
+[FIX] MDBList Manager > Drop Show now redraws the open list.
+[FIX] on page 2 and later of a Trakt custom list, Favorites or My Lists, a change you made in the Trakt Manager is no longer hidden by the saved copy of the list.
+[FIX] Trakt Manager > Clear Progress no longer does nothing, with no message, when Trakt has no saved progress: Seren's own resume point is removed and the list is redrawn. It also says so when Trakt's saved progress cannot be read.
+
+[B]3.9.235[/B]
+[NEW] the WeTrakr manager on a movie or a show now has Add to Plan to Watch / Remove from Plan to Watch; only the one that applies is shown. Before a title is moved off another WeTrakr list Seren asks. With the Cross-Service Sync WeTrakr menu and watchlist options on, the change is also sent to the Trakt and MDBList watchlists, and an add to Simkl Plan to Watch.
+[CHANGE] the local copy of your WeTrakr data has a new part for Plan to Watch, so it is built again and read once from WeTrakr after this update.
+
+[B]3.9.234[/B]
+[NEW] the WeTrakr manager on a movie now has Drop Movie. The movie goes to WeTrakr's Dropped list; if it was watched, its watch history stays. The WeTrakr Dropped Movies list starts with a Restore Dropped Movies entry.
+[CHANGE] when WeTrakr answers "too many requests", the WeTrakr account window now says that requests are paused and until what time, instead of only Offline.
+[FIX] the description of Rebuild sync database now names WeTrakr too.
+
 [B]3.9.233[/B]
 [CHANGE] on a new install WeTrakr starts switched off, like Trakt, MDBList, Simkl, Orion, Easynews and the Local/NAS file scraper. An upgraded install is not changed.
 
