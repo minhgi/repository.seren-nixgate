@@ -238,6 +238,14 @@ class WeTrakrSyncDatabase(wetrakr_sync.WeTrakrSyncDatabase):
         return rows
 
     def _sync_watched(self, stamp):
+        """The read of the service (_sync_watched_remote), then the marks still waiting to be sent are shown as watched again (3.9.247)."""
+        result = self._sync_watched_remote(stamp)
+        from resources.lib.modules import outbox_overlay
+
+        outbox_overlay.apply("wetrakr", self)
+        return result
+
+    def _sync_watched_remote(self, stamp):
         """Brings the watched marks up to date and returns (rows touched, the stamp to save). Incremental when a journal mark is saved (see
         _sync_watched_incremental); otherwise, or when that could not be done safely, the two lists are read in full (_sync_watched_full) and the
         stamp that read started from becomes the journal mark.
@@ -371,6 +379,14 @@ class WeTrakrSyncDatabase(wetrakr_sync.WeTrakrSyncDatabase):
             raise ActivitySyncFailure(e) from e
 
     def _sync_ratings(self, stored):
+        """The read of the ratings (_sync_ratings_remote), then the ratings still waiting to be sent are shown again (3.9.249)."""
+        result = self._sync_ratings_remote(stored)
+        from resources.lib.modules import outbox_overlay
+
+        outbox_overlay.apply("wetrakr", self)
+        return result
+
+    def _sync_ratings_remote(self, stored):
         """GET /sync/ratings/all (compact, every page): movies, shows, seasons and episodes in one list. With a stored stamp only the ratings
         changed since it are read (from_date = the stored stamp - 1 s; a removed one comes back with status 'removed' and no rating); with none
         (first read, force sync, clear, rebuild) the whole list replaces the table, only once every page was read. A failed read keeps the rows
@@ -408,6 +424,13 @@ class WeTrakrSyncDatabase(wetrakr_sync.WeTrakrSyncDatabase):
             raise ActivitySyncFailure(e) from e
 
     def _sync_planning(self):
+        """The read of the list (_sync_planning_remote), then the adds still waiting to be sent are on it again (3.9.250)."""
+        self._sync_planning_remote()
+        from resources.lib.modules import outbox_overlay
+
+        outbox_overlay.apply("wetrakr", self)
+
+    def _sync_planning_remote(self):
         """GET /sync/tracking/planning/movies and /shows (compact, every page): a full replace, only once both were read completely"""
         try:
             rows = set()

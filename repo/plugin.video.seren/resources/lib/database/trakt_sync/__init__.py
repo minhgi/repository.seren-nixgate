@@ -1039,9 +1039,26 @@ class TraktSyncDatabase(Database):
                 get = MetadataHandler.get_trakt_info
                 trakt_info = MetadataHandler.trakt_info
 
-                queue_wrapper(self._pull_show_seasons, [(i, mill_episodes) for i in sync_lock.running_ids])
-                results = self.mill_task_queue.wait_completion()
+                # A show whose seasons were not returned (an error reply such as 404: anything but a list, an empty one included) gets
+                # nothing stored and stays marked as needing details. It cannot be told from the merged results, which drop None and [].
+                unread = set()
+
+                def pull(show_id, mill):
+                    result = self._pull_show_seasons(show_id, mill)
+                    if isinstance(result[show_id], list):
+                        return result
+                    unread.add(show_id)
+                    return None
+
+                queue_wrapper(pull, [(i, mill_episodes) for i in sync_lock.running_ids])
+                results = self.mill_task_queue.wait_completion() or {}
                 self.mill_task_queue.close()
+
+                if unread:
+                    g.log(f"Trakt did not return the seasons of show id(s) {sorted(unread)}: nothing stored for them", "warning")
+                read_ids = [i for i in sync_lock.running_ids if i not in unread]
+                if not read_ids:
+                    return
 
                 seasons = []
                 episodes = []
@@ -1137,17 +1154,17 @@ class TraktSyncDatabase(Database):
                     (
                         (i.get("episode_count", 0), i.get("season_count", 0), i["trakt_id"])
                         for i in trakt_collection
-                        if i["trakt_id"] in sync_lock.running_ids
+                        if i["trakt_id"] in read_ids
                     ),
                 )
 
-                self.update_shows_statistics({"trakt_id": i} for i in sync_lock.running_ids)
+                self.update_shows_statistics({"trakt_id": i} for i in read_ids)
 
                 if mill_episodes:
                     self.update_season_statistics({"trakt_id": i['trakt_id']} for i in seasons)
 
                 self.execute_sql(
-                    f"UPDATE shows SET needs_milling=0 WHERE trakt_id IN ({','.join(map(str, sync_lock.running_ids))})"
+                    f"UPDATE shows SET needs_milling=0 WHERE trakt_id IN ({','.join(map(str, read_ids))})"
                 )
 
     def _filter_trakt_items_that_needs_updating(self, requested, media_type):

@@ -218,6 +218,11 @@ class WeTrakrSyncDatabase(Database):
         self.execute_sql("UPDATE activities SET ratings_at=? WHERE sync_id=1", (EPOCH,))
         self.refresh_activities()
 
+    def reset_planning_stamp(self):
+        """Forget the saved Plan to Watch stamp only: the next sync reads that list again"""
+        self.execute_sql("UPDATE activities SET planning_at='' WHERE sync_id=1")
+        self.refresh_activities()
+
     def show_tmdb_of(self, wt_show_id):
         """The TMDb id of the show whose WeTrakr id is wt_show_id, from any stored episode of it; None when no stored row knows it"""
         row = self.fetchone("SELECT tmdb_id FROM episodes WHERE wt_show_id=? LIMIT 1", (wt_show_id,))

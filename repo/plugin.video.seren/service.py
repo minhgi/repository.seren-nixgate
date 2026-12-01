@@ -116,6 +116,15 @@ try:
     bridge_trigger = BridgeTrigger()
     bridge_trigger.start()
 
+    # Looks every 3 minutes (two small files, no network) whether a paused service may answer again or a saved change can go out
+    try:
+        from resources.lib.modules.limitWatch import LimitWatch
+
+        limit_watch = LimitWatch()
+        limit_watch.start()
+    except Exception as e:  # the watcher is an extra: the maintenance cycle still does the same work, only less often
+        g.log(f"LimitWatch not started: {e}", "warning")
+
     loop_number = 0
     while not monitor.abortRequested():
         xbmc.executebuiltin('RunPlugin("plugin://plugin.video.seren/?action=runMaintenance")')
@@ -145,6 +154,11 @@ finally:
         bridge_trigger.join(5)
     except NameError:
         pass  # the service stopped before the trigger was started
+    try:
+        limit_watch.stop()
+        limit_watch.join(5)
+    except NameError:
+        pass  # the service stopped before the watcher was started
     xbmcgui.Window(10000).clearProperty('seren.service.ready')
     del monitor
     g.deinit()

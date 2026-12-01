@@ -314,7 +314,11 @@ def _push_watched_to_simkl(item_information, watched):
             action = "marked watched" if watched else "removed"
             g.log(f"cross_sync: {what} of tv {show_id} not {action} on Simkl - Simkl numbers it differently, or it could not be checked", "info")
             return
-    response = SimklAPI().post_json("sync/history" if watched else "sync/history/remove", payload)
+    if watched and mediatype == "tvshow":
+        # 3.9.278: a bare show through sync/history does nothing for a show on Plan to Watch, Hold or Dropped; add-to-list "completed" does not care
+        response = SimklAPI().post_json("sync/add-to-list", _simkl_status_payload(item_information, "completed"))
+    else:
+        response = SimklAPI().post_json("sync/history" if watched else "sync/history/remove", payload)
     if watched and response:
         clear_resume_simkl(item_information)
 

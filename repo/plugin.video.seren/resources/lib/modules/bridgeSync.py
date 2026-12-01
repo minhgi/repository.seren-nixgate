@@ -464,6 +464,19 @@ class _Bridge:
     # region Entry point
 
     def run(self):
+        # what a bridge run sends is never saved by the limit queue (modules/outbox.py): the run keeps its own snapshots and retries its pushes
+        from resources.lib.modules import outbox
+
+        with outbox.bridge_run():
+            return self._run()
+
+    def _run(self):
+        try:  # 3.9.248: the marks saved while a service was paused go out first (dated as the user made them), before the run reads the services
+            from resources.lib.modules.outbox_send import send_saved
+
+            send_saved()
+        except Exception as e:
+            g.log(f"bridgeSync: saved marks not sent first - {type(e).__name__}", "warning")
         g.log("bridgeSync: starting reconciliation", "info")
         self._run_started = self._utc_now()
         try:
@@ -2581,9 +2594,12 @@ class _Bridge:
 
         def simkl_get(kind, value):
             if kind == "search":
-                ok, data = self._simkl_get_ok("search/id", tmdb=value, type="show")
-            else:
-                ok, data = self._simkl_get_ok(f"tv/episodes/{value}", extended="full")
+                # 3.9.278: /search/id costs one request of the daily allowance and a pause holds it; /redirect costs none
+                from resources.lib.indexers.simkl import V2_CLIENT_ID
+                from resources.lib.modules.simkl_numbering import redirect_search
+
+                return redirect_search(value, V2_CLIENT_ID, "Seren")
+            ok, data = self._simkl_get_ok(f"tv/episodes/{value}", extended="full")
             return data if ok else None
 
         return season_lists(tmdb_id, seasons, simkl_get, tmdb_get)
@@ -3748,8 +3764,11 @@ class _Bridge:
                 for x in details.get("seasons") or []
                 if x.get("season_number") is not None
             }
-            found_ok, found = self._simkl_get_ok("search/id", tmdb=int(tmdb_id), type="show")
-            simkl_id = (((found[0] or {}).get("ids") or {}).get("simkl")) if found_ok and isinstance(found, list) and found else None
+            from resources.lib.indexers.simkl import V2_CLIENT_ID
+            from resources.lib.modules.simkl_numbering import redirect_search
+
+            found = redirect_search(int(tmdb_id), V2_CLIENT_ID, "Seren")  # 3.9.278: /redirect, not the counted /search/id
+            simkl_id = (((found[0] or {}).get("ids") or {}).get("simkl")) if isinstance(found, list) and found else None
             if not simkl_id:
                 return False
             eps_ok, episodes = self._simkl_get_ok(f"tv/episodes/{simkl_id}", extended="full")

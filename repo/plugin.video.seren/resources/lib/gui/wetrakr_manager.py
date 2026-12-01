@@ -267,7 +267,12 @@ class WeTrakrManager:
             self.drop_resume_point(target)  # BEFORE the plays go: after, WeTrakr puts the show back on its Watching list (live-probed 2026-11-29)
             status, _ = self._write("POST", "/sync/tracking/remove/all", payload)
         if status == "failed":
-            self._notify(STR_FAILED)
+            from resources.lib.modules import outbox
+
+            if not outbox.saved_recently("wetrakr"):  # 3.9.246: saved for later (the pop-up said so): "failed" would contradict it
+                self._notify(STR_FAILED)
+            else:
+                self._refresh()  # 3.9.247: the saved mark is shown as watched: redraw the list
             return
         if status == "ok":
             self._write_through_watched(target, watched)
@@ -369,15 +374,24 @@ class WeTrakrManager:
         else:
             checked, holding = self._list_holding(target)
             if not checked:
-                self._notify(STR_FAILED)
-                return
+                from resources.lib.modules import outbox
+
+                if not outbox.would_save("wetrakr"):
+                    self._notify(STR_FAILED)
+                    return
+                # 3.9.250: paused with the queue on: the write below is refused here and kept; the lists are read again before it is sent
             if holding and not xbmcgui.Dialog().yesno(
                 f"{g.ADDON_NAME}: {self.header}", g.get_language_string(STR_PLAN_MOVE).format(LIST_NAMES[holding])
             ):
                 return
             status, _ = self._write("POST", "/sync/tracking", payload)
         if status == "failed":
-            self._notify(STR_FAILED)
+            from resources.lib.modules import outbox
+
+            if outbox.saved_recently("wetrakr"):  # 3.9.250: saved for later (the pop-up said so) and already shown as planned
+                self._refresh()
+            else:
+                self._notify(STR_FAILED)
             return
         self._write_through_planned(target, not remove)  # done, or already so on WeTrakr: the local copy holds what WeTrakr holds
         if status == "already":
@@ -455,7 +469,12 @@ class WeTrakrManager:
             return
         status_code, _ = self._write("POST", "/sync/tracking", tracking_payload(target, status))
         if status_code == "failed":
-            self._notify(STR_FAILED)
+            from resources.lib.modules import outbox
+
+            if outbox.saved_recently("wetrakr"):  # 3.9.257: saved for later (the pop-up said so) and already off Plan to Watch
+                self._refresh()
+            else:
+                self._notify(STR_FAILED)
             return
         self._write_through_planned(target, False)  # a title moved to this list is off Plan to Watch
         self._notify(STR_ALREADY if status_code == "already" else done_string)
@@ -485,7 +504,10 @@ class WeTrakrManager:
         else:
             status, _ = self._write("POST", "/sync/ratings", rating_payload(target, rating))
         if status == "failed":
-            self._notify(STR_FAILED)
+            from resources.lib.modules import outbox
+
+            if not outbox.saved_recently("wetrakr"):  # 3.9.249: saved for later (the pop-up said so): "failed" would contradict it
+                self._notify(STR_FAILED)
             return
         self._write_through_rating(target, rating)  # done, or already so on WeTrakr: the local copy holds what WeTrakr holds
         if status == "already":

@@ -275,6 +275,7 @@ _ROUTE_TABLE = {
 
     # --- Maintenance / service ---
     "runMaintenance":       _func("resources.lib.common.maintenance", "run_maintenance"),
+    "limitCheck":           _func("resources.lib.indexers.limit_session", "run_limit_check"),
     "startupHousekeeping":  _func("resources.lib.modules.housekeeping", "run_startup"),
     "cycleHousekeeping":    _func("resources.lib.modules.housekeeping", "run_cycle"),
     "releaseGroupsUpdate":  _func("resources.lib.modules.release_groups_sync", "update_now_action"),
