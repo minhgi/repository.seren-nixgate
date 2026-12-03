@@ -1,6 +1,16 @@
 # Seren Nixgate
 
-Personal Kodi repository for a modified Seren build (Simkl + MDBList integration), plus its companion `context.seren` context-menu add-on.
+Personal Kodi repository for a modified build of Seren, with its companion `context.seren` context-menu add-on. Seren finds sources through provider packages and plays them through a debrid service. It hosts no content.
+
+This is a personal fork. It is not the official Seren and is not in Kodi's official add-on repository.
+
+## What this build includes
+
+- **Debrid services:** Premiumize, Real-Debrid, AllDebrid, TorBox, Debrid-Link and Offcloud. At least one is required.
+- **Watch services:** Trakt, MDBList, Simkl and WeTrakr, each optional, with scrobbling, lists, calendars and context-menu managers.
+- **Cross-Service Sync:** copies activity between the watch services (off by default).
+- **Sign-in with QR codes** for the watch services and the debrid services.
+- **Daily request limits:** a notice when a service pauses requests, and changes for MDBList, Simkl and WeTrakr made meanwhile can be saved and sent later (the setting is off by default; Trakt changes are not saved).
 
 ## Install
 
@@ -9,14 +19,31 @@ Personal Kodi repository for a modified Seren build (Simkl + MDBList integration
    `https://minhgi.github.io/repository.seren-nixgate/`
 
    Give it any name (e.g. "Seren Nixgate") and select **OK**.
-2. In Kodi: **Add-ons -> Install from zip file** -> select the source you just added -> select `repository.seren-nixgate-1.0.1.zip`.
-3. In Kodi: **Install from repository -> Seren Nixgate -> Video add-ons -> Seren** (`context.seren` installs automatically alongside it as a required dependency).
+2. **Add-ons -> Install from zip file** -> select that source -> `repository.seren-nixgate-1.0.1.zip`.
+3. **Add-ons -> Install from repository -> Seren Nixgate -> Video add-ons -> Seren**. `context.seren` installs with it as a required dependency.
 
-   The original (non-fork) Seren 3.0.62 is not needed before installing via this repository. If step 3 fails or behaves oddly, install Seren 3.0.62 from Kodi's official Add-on repository first, then retry step 3.
-4. **curl_cffi (optional)** — only needed for Cloudflare-impersonation scraping on Kodi 22 / Python 3.14. It's a script module, so it won't appear under Video add-ons; install it directly via **Add-ons -> Install from zip file** -> `repo/zips/script.module.curl_cffi/script.module.curl_cffi-0.15.0.zip`.
+   You do not need the original Seren 3.0.62 first. If this step fails or behaves oddly, install 3.0.62 from Kodi's official add-on repository, then retry.
 
-   If that link doesn't resolve inside Kodi's file-manager browse, use **Install from zip file -> Web Location...** with this exact address instead:
+Kodi then checks this repository for updates automatically.
 
-   `https://minhgi.github.io/repository.seren-nixgate/repo/zips/script.module.curl_cffi/script.module.curl_cffi-0.15.0.zip`
+## Provider packages
 
-Once the repository add-on is installed, Kodi checks this repo for updates automatically.
+Provider packages are installed from inside Seren, not from Kodi's add-on browser:
+
+**Seren -> Tools -> Provider Tools -> Manage Provider Packages -> Install Package -> Web Location...**
+
+The current package addresses (a4kScrapers, EasyNews, Orion) are listed in [repository.seren-scrapers](https://github.com/minhgi/repository.seren-scrapers#install).
+
+## Optional: curl_cffi
+
+Only needed for Cloudflare-impersonation scraping on Kodi 22 / Python 3.14. It is a script module, so it does not appear under Video add-ons. Install it with **Add-ons -> Install from zip file -> Web Location...**:
+
+`https://minhgi.github.io/repository.seren-nixgate/repo/zips/script.module.curl_cffi/script.module.curl_cffi-0.15.0.zip`
+
+## Documentation
+
+- User Guide: the `Seren_<version>_User_Guide.docx` file in this repository
+- [Seren for Kodi and Trakt](TRAKT.md)
+- [Privacy](PRIVACY.md)
+
+**Seren for Kodi uses Trakt but is not endorsed or certified by Trakt.**
