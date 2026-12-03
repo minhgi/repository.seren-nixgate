@@ -1,15 +1,14 @@
 # Seren Nixgate
 
-Personal Kodi repository for a modified build of Seren, with its companion `context.seren` context-menu add-on. Seren finds sources through provider packages and plays them through a debrid service. It hosts no content.
+Personal Kodi repository for a modified build of Seren, with its companion `context.seren` context-menu add-on. Seren finds sources through provider packages. It hosts no content.
 
 This is a personal fork. It is not the official Seren and is not in Kodi's official add-on repository.
 
 ## What this build includes
 
-- **Debrid services:** Premiumize, Real-Debrid, AllDebrid, TorBox, Debrid-Link and Offcloud. At least one is required.
 - **Watch services:** Trakt, MDBList, Simkl and WeTrakr, each optional, with scrobbling, lists, calendars and context-menu managers.
 - **Cross-Service Sync:** copies activity between the watch services (off by default).
-- **Sign-in with QR codes** for the watch services and the debrid services.
+- **Sign-in with QR codes** for the watch services.
 - **Daily request limits:** a notice when a service pauses requests, and changes for MDBList, Simkl and WeTrakr made meanwhile can be saved and sent later (the setting is off by default; Trakt changes are not saved).
 
 ## Install
