@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.279" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.284" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -205,6 +205,18 @@
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
         <news>
+            Changelog 3.9.284
+[NEW] The Drop and Hold entries now switch to "Remove from Dropped" / "Remove from On Hold" for a title that is already on that list: Trakt (the Dropped choice of Hide), MDBList and WeTrakr. Simkl's "Set Status (Simkl)" is unchanged.
+[CHANGE] The Trakt "Dropped" choice is offered only for a show with at least one watched episode: Trakt accepts a drop of an unwatched show but never lists it, so the add-on could not tell it is dropped.
+[NEW] With "Save changes while a service is paused" on, removing one title from MDBList's dropped list or from WeTrakr's on hold / dropped list is saved and sent later.
+            Changelog 3.9.283
+[CHANGE] The optional "WeTrakr app key (client ID)" setting is removed: the add-on always uses its own built-in key, so you only need to authorize. If you had entered your own WeTrakr app key, sign in to WeTrakr again after this update.
+            Changelog 3.9.282
+[CHANGE] No change in behaviour: the note of 3.9.281 now names the Simkl menu entries as they are written in the menu ("Mark as Watched (Simkl)" and "Mark as Unwatched (Simkl)"). TMDb Helper 7.5.102 fixes the message and local mark after a refusal.
+            Changelog 3.9.281
+[CHANGE] Simkl's own menu entries "Mark as Watched (Simkl)" and "Mark as Unwatched (Simkl)" on a season or an episode now check first that Simkl numbers it like TMDb (a season must exist on both sides with about the same number of episodes, an episode must be the same episode by title and air date; the check the copy from another service already made). Until now the TMDb numbers were sent as they were, so on a show Simkl numbers differently another season or episode could be marked or removed there. A season or episode Simkl numbers differently, Specials, or one that cannot be checked is not sent and the usual failure message is shown. TMDb Helper works the same way from its 7.5.101.
+            Changelog 3.9.280
+[CHANGE] With Cross-Service Sync on, marking a whole season as watched on Trakt or MDBList (or from WeTrakr) is now copied to Simkl only when Simkl has that season too, with about the same number of episodes as TMDb (the check that was already made when a season is unmarked). Until now the season was sent without a check, so on a show Simkl numbers differently it could mark the wrong episodes there. A season Simkl numbers differently, Specials, or one that cannot be checked is not sent. TMDb Helper works the same way from its 7.5.100.
             Changelog 3.9.279
 [CHANGE] Trakt sign-in now uses the Production version of the Seren for Kodi Trakt app (the Development version only allows its owner and 16 invited people). A login made with the earlier app ids cannot refresh with the new one, so it is removed on the first start and Trakt shows signed out: sign in again once. The Seren for Kodi notice that Trakt requires is in the add-on description.
             Changelog 3.9.278

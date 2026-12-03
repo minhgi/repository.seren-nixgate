@@ -369,6 +369,10 @@ class Menus:
         if read_outcome(response)[0] == "failed":
             g.notification(g.ADDON_NAME, g.get_language_string(30287))
             return
+        from resources.lib.database.wetrakr_sync import WeTrakrSyncDatabase
+
+        for tmdb_id in picked:
+            WeTrakrSyncDatabase().set_status(media_type, tmdb_id, status, False)
         g.notification(g.ADDON_NAME, g.get_language_string(done_id).format(len(picked)))
         g.container_refresh()  # the list the header sits on reads WeTrakr again
         g.trigger_widget_refresh()

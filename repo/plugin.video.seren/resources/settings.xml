@@ -5357,16 +5357,6 @@
 						<heading>31083</heading>
 					</control>
 				</setting>
-				<setting id="wetrakr.clientid" type="string" label="31686" help="31687">
-					<level>3</level>
-					<default/>
-					<constraints>
-						<allowempty>true</allowempty>
-					</constraints>
-					<control type="edit" format="string">
-						<heading>31686</heading>
-					</control>
-				</setting>
 				<setting id="mdblist.clientid" type="string" label="31164" help="31466">
 					<level>0</level>
 					<default/>
