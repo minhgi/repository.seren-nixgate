@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.284" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.285" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -205,6 +205,9 @@
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
         <news>
+            Changelog 3.9.285
+[FIX] Trakt Account Info showing all zeros when Trakt's statistics come back empty: the counts are then taken from your lists.
+
             Changelog 3.9.284
 [NEW] The Drop and Hold entries now switch to "Remove from Dropped" / "Remove from On Hold" for a title that is already on that list: Trakt (the Dropped choice of Hide), MDBList and WeTrakr. Simkl's "Set Status (Simkl)" is unchanged.
 [CHANGE] The Trakt "Dropped" choice is offered only for a show with at least one watched episode: Trakt accepts a drop of an unwatched show but never lists it, so the add-on could not tell it is dropped.

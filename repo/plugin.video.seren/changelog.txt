@@ -1,3 +1,6 @@
+[B]3.9.285[/B]
+[FIX] Trakt Account Info showing all zeros when Trakt's statistics come back empty: the counts are then taken from your lists.
+
 [B]3.9.284[/B]
 [NEW] The Drop and Hold entries now switch to "Remove from Dropped" / "Remove from On Hold" for a title that is already on that list: Trakt (the Dropped choice of Hide), MDBList and WeTrakr. Simkl's "Set Status (Simkl)" is unchanged.
 [CHANGE] The Trakt "Dropped" choice is offered only for a show with at least one watched episode: Trakt accepts a drop of an unwatched show but never lists it, so the add-on could not tell it is dropped.
