@@ -1,3 +1,15 @@
+[B]3.9.290[/B]
+[FIX] Anime-Skip: the opening is taken from its Intro marker (up to the next marker), not from the studio logo before it.
+
+[B]3.9.289[/B]
+[FIX] Anime-Skip: an episode number like 13.5 no longer stops every lookup for the show; for the first season of a show, episodes listed only by absolute number are found, and entries from other seasons are no longer taken for the episode.
+[CHANGE] Skip settings help text now names AniSkip for anime recaps, TheIntroDB filling what the anime sources lack, and the first-half rule for credits and previews.
+
+[B]3.9.288[/B]
+[CHANGE] Anime skip times: AniSkip is asked once per episode for the opening, ending and recap, its "mixed" opening/ending entries included (a dedicated entry wins over a mixed one). A recap found there now gets the Skip Recap button.
+[CHANGE] Anime: every skip type that is switched on and that AniSkip / Anime-Skip do not have is now looked up on TheIntroDB too (until now TheIntroDB was asked only when they had nothing).
+[FIX] A credits or preview segment that starts in the first half of the video is ignored (bad data at 0:00 could open Playing Next or auto-skip at once), as is every one while the length of the video is unknown.
+
 [B]3.9.287[/B]
 [NEW] A switch (General) to hide the Restore Dropped Shows / Movies rows in dropped lists.
 [CHANGE] Shorter "Counted from your lists" line in Trakt Account Info.

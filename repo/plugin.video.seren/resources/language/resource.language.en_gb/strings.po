@@ -4491,32 +4491,32 @@ msgid "Skip Intro"
 msgstr "Skip Intro"
 
 msgctxt "#30898"
-msgid "Show a Skip button when an intro segment is detected. Anime episodes use AniSkip + Anime-Skip; movies and live-action TV use TheIntroDB. Auto-skip can be enabled separately below."
-msgstr "Show a Skip button when an intro segment is detected. Anime episodes use AniSkip + Anime-Skip; movies and live-action TV use TheIntroDB. Auto-skip can be enabled separately below."
+msgid "Show a Skip button when an intro segment is detected. Anime episodes use AniSkip + Anime-Skip, and TheIntroDB fills in any switched-on segment type they lack; movies and live-action TV use TheIntroDB. Auto-skip can be enabled separately below."
+msgstr "Show a Skip button when an intro segment is detected. Anime episodes use AniSkip + Anime-Skip, and TheIntroDB fills in any switched-on segment type they lack; movies and live-action TV use TheIntroDB. Auto-skip can be enabled separately below."
 
 msgctxt "#30899"
 msgid "Skip Recap"
 msgstr "Skip Recap"
 
 msgctxt "#30900"
-msgid "Show a Skip button during \"Previously on…\" recap segments. Sourced from TheIntroDB community submissions. Coverage varies by show."
-msgstr "Show a Skip button during \"Previously on…\" recap segments. Sourced from TheIntroDB community submissions. Coverage varies by show."
+msgid "Show a Skip button during \"Previously on…\" recap segments. Anime episodes use AniSkip first; other content, and anime AniSkip lacks, use TheIntroDB community submissions. Coverage varies by show."
+msgstr "Show a Skip button during \"Previously on…\" recap segments. Anime episodes use AniSkip first; other content, and anime AniSkip lacks, use TheIntroDB community submissions. Coverage varies by show."
 
 msgctxt "#30901"
 msgid "Skip Credits / Outro"
 msgstr "Skip Credits / Outro"
 
 msgctxt "#30902"
-msgid "Show a Skip button during end credits or outro segments. For mid-file credits this skips to after the credits; when credits run to the end of the file it triggers the Playing Next dialog."
-msgstr "Show a Skip button during end credits or outro segments. For mid-file credits this skips to after the credits; when credits run to the end of the file it triggers the Playing Next dialog."
+msgid "Show a Skip button during end credits or outro segments. For mid-file credits this skips to after the credits; when credits run to the end of the file it triggers the Playing Next dialog. Credits that start in the first half of the video are ignored as bad data."
+msgstr "Show a Skip button during end credits or outro segments. For mid-file credits this skips to after the credits; when credits run to the end of the file it triggers the Playing Next dialog. Credits that start in the first half of the video are ignored as bad data."
 
 msgctxt "#30903"
 msgid "Skip Preview"
 msgstr "Skip Preview"
 
 msgctxt "#30904"
-msgid "Show a Skip button during next-episode preview teasers. Sourced from TheIntroDB. Coverage varies by show."
-msgstr "Show a Skip button during next-episode preview teasers. Sourced from TheIntroDB. Coverage varies by show."
+msgid "Show a Skip button during next-episode preview teasers. Sourced from TheIntroDB. Previews that start in the first half of the video are ignored. Coverage varies by show."
+msgstr "Show a Skip button during next-episode preview teasers. Sourced from TheIntroDB. Previews that start in the first half of the video are ignored. Coverage varies by show."
 
 msgctxt "#30905"
 msgid "Auto-Skip Intro (no prompt)"
