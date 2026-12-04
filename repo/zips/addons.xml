@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.285" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.287" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -205,6 +205,13 @@
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
         <news>
+            Changelog 3.9.287
+[NEW] A switch (General) to hide the Restore Dropped Shows / Movies rows in dropped lists.
+[CHANGE] Shorter "Counted from your lists" line in Trakt Account Info.
+
+            Changelog 3.9.286
+[CHANGE] Request-limit pop-ups (limit reached, paused, few requests left, change saved or not saved, working again) now stop after 3 per service until that service's limit resets; "working again" after a reset is always shown.
+
             Changelog 3.9.285
 [FIX] Trakt Account Info showing all zeros when Trakt's statistics come back empty: the counts are then taken from your lists.
 

@@ -300,7 +300,8 @@ class Menus:
         self._status_menu("planning", "movie")
 
     def dropped_movies(self):
-        self._restore_header("wetrakrDroppedMoviesRestore", 31787, 31788, "movies_watched")
+        if g.get_bool_setting("general.dropped.restoreHeader", True):
+            self._restore_header("wetrakrDroppedMoviesRestore", 31787, 31788, "movies_watched")
         self._status_menu("dropped", "movie")
 
     def watching_shows(self):
@@ -314,7 +315,8 @@ class Menus:
         self._status_menu("hold", "show")
 
     def dropped_shows(self):
-        self._restore_header("wetrakrDroppedShowsRestore", 31759, 31548, "shows_watched")
+        if g.get_bool_setting("general.dropped.restoreHeader", True):
+            self._restore_header("wetrakrDroppedShowsRestore", 31759, 31548, "shows_watched")
         self._status_menu("dropped", "show")
 
     @staticmethod

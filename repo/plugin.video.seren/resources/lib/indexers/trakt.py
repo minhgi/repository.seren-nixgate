@@ -1007,7 +1007,7 @@ class TraktAPI(ApiBase):
                     f"Movies:  {value('movies_collected')} collected, {value('movies_watched')} watched",
                     f"Shows:  {value('shows_collected')} collected, {value('shows_watched')} watched",
                     f"Episode plays:  {value('episode_plays')}",
-                    "Counted from your lists: Trakt statistics are empty",
+                    "Counted from your lists",
                 ]
             elif isinstance(stats, dict):
                 movies = stats.get("movies") or {}

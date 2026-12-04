@@ -8270,3 +8270,11 @@ msgstr ""
 msgctxt "#31814"
 msgid "Remove from Dropped"
 msgstr ""
+
+msgctxt "#31815"
+msgid "Show \"Restore Dropped\" row in dropped lists"
+msgstr ""
+
+msgctxt "#31816"
+msgid "Shows a Restore Dropped Shows or Restore Dropped Movies row at the top of the Trakt, MDBList and WeTrakr dropped lists. Turn off to hide it."
+msgstr ""
