@@ -1,3 +1,12 @@
+[B]3.9.293[/B]
+[FIX] After a movie prefetch the log no longer says that no release was stored when releases were stored.
+
+[B]3.9.292[/B]
+[CHANGE] "Prefetch sources when an OpenInfo page stays open" (Settings > Scraping) is now on by default.
+
+[B]3.9.291[/B]
+[NEW] "Prefetch sources when an OpenInfo page stays open" (Settings > Scraping, on by default): staying on a movie or TV info page in OpenInfo for about 8 seconds queues a silent background source scrape for that movie, or the show's next-up episode; a show with no next-up episode (never watched) is skipped. Uses provider and debrid requests for titles you may not end up playing.
+
 [B]3.9.290[/B]
 [FIX] Anime-Skip: the opening is taken from its Intro marker (up to the next marker), not from the studio logo before it.
 

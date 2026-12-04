@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.290" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.293" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -205,6 +205,15 @@
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
         <news>
+            Changelog 3.9.293
+[FIX] After a movie prefetch the log no longer says that no release was stored when releases were stored.
+
+            Changelog 3.9.292
+[CHANGE] "Prefetch sources when an OpenInfo page stays open" (Settings &gt; Scraping) is now on by default.
+
+            Changelog 3.9.291
+[NEW] "Prefetch sources when an OpenInfo page stays open" (Settings &gt; Scraping, on by default): staying on a movie or TV info page in OpenInfo for about 8 seconds queues a silent background source scrape for that movie, or the show's next-up episode; a show with no next-up episode (never watched) is skipped. Uses provider and debrid requests for titles you may not end up playing.
+
             Changelog 3.9.290
 [FIX] Anime-Skip: the opening is taken from its Intro marker (up to the next marker), not from the studio logo before it.
 

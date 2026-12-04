@@ -8278,3 +8278,11 @@ msgstr ""
 msgctxt "#31816"
 msgid "Shows a Restore Dropped Shows or Restore Dropped Movies row at the top of the Trakt, MDBList and WeTrakr dropped lists. Turn off to hide it."
 msgstr ""
+
+msgctxt "#31817"
+msgid "Prefetch sources when an OpenInfo page stays open"
+msgstr ""
+
+msgctxt "#31818"
+msgid "Queues the silent re-scrape for the movie, or its next-up episode, after about 8 seconds spent on its OpenInfo page. Uses provider and debrid requests for titles you may not end up playing."
+msgstr ""
