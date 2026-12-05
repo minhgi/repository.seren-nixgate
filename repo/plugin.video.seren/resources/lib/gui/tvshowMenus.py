@@ -616,7 +616,7 @@ class Menus:
             hide_unaired=False,
             hide_watched=False,
         )
-        if g.PAGE == 1:
+        if g.PAGE == 1 and g.get_bool_setting("general.dropped.restoreHeader", True):
             g.add_directory_item(
                 g.get_language_string(31521),
                 action="traktWatchlistBulkDrop",

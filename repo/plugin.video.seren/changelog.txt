@@ -1,3 +1,6 @@
+[B]3.9.294[/B]
+[CHANGE] The switch for the Restore rows now also hides "Drop Shows" (Trakt watchlist) and "Restore Shows on Hold" (WeTrakr).
+
 [B]3.9.293[/B]
 [FIX] After a movie prefetch the log no longer says that no release was stored when releases were stored.
 

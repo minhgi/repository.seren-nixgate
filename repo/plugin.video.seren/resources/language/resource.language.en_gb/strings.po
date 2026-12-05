@@ -8272,11 +8272,11 @@ msgid "Remove from Dropped"
 msgstr ""
 
 msgctxt "#31815"
-msgid "Show \"Restore Dropped\" row in dropped lists"
+msgid "Show \"Restore\" and \"Drop\" rows at the top of lists"
 msgstr ""
 
 msgctxt "#31816"
-msgid "Shows a Restore Dropped Shows or Restore Dropped Movies row at the top of the Trakt, MDBList and WeTrakr dropped lists. Turn off to hide it."
+msgid "Shows a row at the top of a list that changes several titles at once: Restore Dropped Shows or Movies (Trakt, MDBList, WeTrakr), Restore Shows on Hold (WeTrakr) and Drop Shows on the Trakt watchlist. Turn off to hide all of them. A single title can still be changed from its own menu."
 msgstr ""
 
 msgctxt "#31817"

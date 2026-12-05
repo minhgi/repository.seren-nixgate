@@ -311,7 +311,8 @@ class Menus:
         self._status_menu("planning", "show")
 
     def hold_shows(self):
-        self._restore_header("wetrakrHoldShowsRestore", 31760, 31761, "shows_collected")
+        if g.get_bool_setting("general.dropped.restoreHeader", True):
+            self._restore_header("wetrakrHoldShowsRestore", 31760, 31761, "shows_collected")
         self._status_menu("hold", "show")
 
     def dropped_shows(self):

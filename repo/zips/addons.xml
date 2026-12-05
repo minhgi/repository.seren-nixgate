@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.293" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.294" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -205,6 +205,9 @@
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
         <news>
+            Changelog 3.9.294
+[CHANGE] The switch for the Restore rows now also hides "Drop Shows" (Trakt watchlist) and "Restore Shows on Hold" (WeTrakr).
+
             Changelog 3.9.293
 [FIX] After a movie prefetch the log no longer says that no release was stored when releases were stored.
 
