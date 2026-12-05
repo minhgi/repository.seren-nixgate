@@ -8,6 +8,16 @@ ONWAKE_NETWORK_UP_DELAY = 5
 
 
 class SerenMonitor(xbmc.Monitor):
+    def __init__(self):
+        super().__init__()
+        # service.py saves settings before this monitor exists (the new version number after an install or update). No
+        # callback is delivered for those writes, so their "own write" flag would make the user's first change be skipped.
+        try:
+            if g.SETTINGS_CACHE.get_settings_persisted_flag():
+                g.log("Cleared the settings persisted flag left by startup writes", "info")
+        except Exception as e:
+            g.log(f"Could not clear the settings persisted flag: {e}", "warning")
+
     def onSettingsChanged(self):
         callback_time = int(time.time())
         if g.get_int_runtime_setting("onSettingsChangedLastCalled") == callback_time:

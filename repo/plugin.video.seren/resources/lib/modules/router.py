@@ -346,6 +346,12 @@ def dispatch(params):
         homeMenu.Menus().home()
         return
 
+    # a page of a switched-off watch service reopened in the Videos window goes to the main menu (modules/menu_redirect.py)
+    from resources.lib.modules.menu_redirect import redirect_if_switched_off
+
+    if redirect_if_switched_off(action):
+        return
+
     # O(1) dict dispatch for simple routes (~95 of ~120 total)
     handler = _ROUTE_TABLE.get(action)
     if handler is not None:

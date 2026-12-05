@@ -103,6 +103,12 @@ try:
     # (three RunPlugins 15 s apart before 3.9.55 - each paid the 4.6-8.5 s interpreter start-up on the Shield).
     xbmc.executebuiltin('RunPlugin("plugin://plugin.video.seren/?action=startupHousekeeping")')
 
+    # replaces a switched-off service's page with the main menu; started before the wait so a reopen right after startup works
+    from resources.lib.modules.menu_redirect import MenuRedirect
+
+    menu_redirect = MenuRedirect()
+    menu_redirect.start()
+
     g.wait_for_abort(45)  # Let widget loads settle; same 45 s the three staggered ticks used to take before the first maintenance run
 
     # Restore any enabled flags Account Manager re-enabled against the user's intent.
@@ -154,6 +160,11 @@ finally:
         bridge_trigger.join(5)
     except NameError:
         pass  # the service stopped before the trigger was started
+    try:
+        menu_redirect.stop()
+        menu_redirect.join(5)
+    except NameError:
+        pass  # the service stopped before this watcher was started
     try:
         limit_watch.stop()
         limit_watch.join(5)

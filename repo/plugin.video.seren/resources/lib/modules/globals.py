@@ -2182,7 +2182,7 @@ class GlobalVariables:
                 self.log(f"InfoTagVideo.addVideoStream failed: {exc}", "warning")
         item.addStreamInfo("video", {})
 
-    def close_directory(self, content_type, sort=False, cache=False):
+    def close_directory(self, content_type, sort=False, cache=False, switch_menu=False):
         if sort == "title":
             xbmcplugin.addSortMethod(self.PLUGIN_HANDLE, xbmcplugin.SORT_METHOD_LABEL_IGNORE_THE)
         if sort == "episode":
@@ -2190,7 +2190,8 @@ class GlobalVariables:
         if not sort:
             xbmcplugin.addSortMethod(self.PLUGIN_HANDLE, xbmcplugin.SORT_METHOD_NONE)
         xbmcplugin.setContent(self.PLUGIN_HANDLE, content_type)
-        menu_caching = self.menu_caching_enabled or cache
+        # switch_menu: rows depend on the watch-service switches, so Kodi must not keep a copy (it showed the old menu after a switch)
+        menu_caching = (self.menu_caching_enabled or cache) and not switch_menu
         xbmcplugin.endOfDirectory(self.PLUGIN_HANDLE, cacheToDisc=menu_caching)
         self.set_view_type(content_type)
 

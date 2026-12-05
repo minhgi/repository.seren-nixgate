@@ -215,7 +215,7 @@ class Menus:
                 description=g.get_language_string(30374),
                 menu_item=g.create_icon_dict("shows_search", g.ICONS_PATH),
             )
-        g.close_directory(g.CONTENT_MENU)
+        g.close_directory(g.CONTENT_MENU, switch_menu=True)
 
     @staticmethod
     def my_shows():
@@ -561,7 +561,7 @@ class Menus:
                 description=g.get_language_string(31742),
                 menu_item=g.create_icon_dict("shows_watched", g.ICONS_PATH),
             )
-        g.close_directory(g.CONTENT_MENU)
+        g.close_directory(g.CONTENT_MENU, switch_menu=True)
 
     def generic_endpoint(self, endpoint):
         trakt_endpoint = f"shows/{endpoint}"

@@ -1,3 +1,10 @@
+[B]3.9.312[/B]
+[FIX] After Seren was installed or updated, the first settings change was ignored until a later one. It now applies at once.
+
+[B]3.9.311[/B]
+[FIX] The menus that depend on the service switches are no longer kept by Kodi, so switching a service no longer leaves the old menu on screen.
+[FIX] Reopening Seren on a page of a service that has since been switched off opens the main menu.
+
 [B]3.9.310[/B]
 [FIX] Picking a second link from the same Source Select list now tracks playback again (progress, resume point, watched state, next-episode handling).
 [FIX] Season packs written as "1ª Temporada" are accepted when played.
