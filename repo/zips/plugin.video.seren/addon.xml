@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.seren" version="3.9.294" name="Seren" provider-name="Nixgates">
+<addon id="plugin.video.seren" version="3.9.310" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -67,6 +67,38 @@
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
         <news>
+            Changelog 3.9.304
+[NEW] Source Select: "Always use this release for this show" pins a release per show, so every later episode uses it when available, ahead of your own sort order (needs Keep the Same Release for Next Episodes). Unpin with "Stop always using this release".
+[NEW] Prefer a Season Pack When Starting a Show (new setting, off by default): when no release from your last episode is available yet (the first episode, or a new season), a season pack is preferred over single-episode releases of the same quality, so later episodes play from the same torrent. Your own quality, source type and release group order still come first.
+
+            Changelog 3.9.303
+[CHANGE] Keep the Same Release for Next Episodes: a near-exact match (the same torrent, or the same release apart from the episode number) still comes first ahead of your own Source Type and Release Group sort order, same as before. A looser match (just the same group and quality, possibly with a different source/codec/HDR) no longer does that - it now only breaks a tie between releases that are already equal under your own sort order, instead of being able to outrank it.
+
+            Changelog 3.9.302
+[CHANGE] Keep the Same Release for Next Episodes now also recognises the same torrent and, when the exact release is missing (for example at the start of a new season), prefers a release from the same group with the same quality, source, codec and HDR, then the same group and quality.
+
+            Changelog 3.9.301
+[FIX] A pre-scrape that fails to resolve no longer stays cached as a failure for an hour; the episode is resolved again when it actually plays. With the playback watchdog on, the source it plays is now also remembered for OpenInfo's last-resolution display.
+
+            Changelog 3.9.300
+[FIX] Preparing the next episode: the release of an episode that plays from the prepared link is now remembered; with the playback watchdog on no extra debrid link is opened; the playlist is no longer cleared when nothing is found.
+
+            Changelog 3.9.299
+[CHANGE] "Keep the Same Release for Next Episodes" now remembers the release of each show after Kodi is restarted (for 60 days). "Clear All Cache" forgets it.
+
+            Changelog 3.9.298
+[CHANGE] "Keep the Same Release for Next Episodes" is now off by default. Turn it on under Sort &amp; Filter.
+
+            Changelog 3.9.297
+[CHANGE] The setting is now "Keep the Same Release for Next Episodes". Off also stops Seren moving the last played release to the top, so your sort order alone applies.
+
+            Changelog 3.9.296
+[NEW] While an episode is ending: if the normal scrape for the next one finds no release matching the one you are watching, a full scrape runs in the background.
+
+            Changelog 3.9.295
+[FIX] &quot;Prioritize the Last Resolved Show Release Name&quot; now finds the same release for the next episode: the names are compared without the episode number and episode title. Before, they matched only when both names had the same length.
+[FIX] A source you pick in Source Select is no longer replaced by the one that was played last.
+
             Changelog 3.9.294
 [CHANGE] The switch for the Restore rows now also hides &quot;Drop Shows&quot; (Trakt watchlist) and &quot;Restore Shows on Hold&quot; (WeTrakr).
 

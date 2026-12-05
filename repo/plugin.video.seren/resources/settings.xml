@@ -3866,8 +3866,18 @@
 				</setting>
 				<setting id="general.lastreleasenamepriority" type="boolean" label="30569" help="31352">
 					<level>0</level>
-					<default>true</default>
+					<default>false</default>
 					<control type="toggle"/>
+				</setting>
+				<setting id="general.bingePreferSeasonPack" type="boolean" label="31825" help="31826">
+					<level>0</level>
+					<default>false</default>
+					<control type="toggle"/>
+					<dependencies>
+						<dependency type="visible">
+							<condition operator="is" setting="general.lastreleasenamepriority">true</condition>
+						</dependency>
+					</dependencies>
 				</setting>
 				<setting id="releasegroups.autoupdate" type="boolean" label="31749" help="31750">
 					<level>0</level>
