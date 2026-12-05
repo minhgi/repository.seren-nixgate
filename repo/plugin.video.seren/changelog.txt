@@ -1,3 +1,6 @@
+[B]3.9.313[/B]
+[NEW] The Playing Next popup shows the next episode's plot in its top right corner, when there is one.
+
 [B]3.9.312[/B]
 [FIX] After Seren was installed or updated, the first settings change was ignored until a later one. It now applies at once.
 
