@@ -1,3 +1,7 @@
+[B]3.9.315[/B]
+[CHANGE] Prefetching sources while an OpenInfo page stays open is now always on, and its setting (Settings > Scraping) is gone. It still needs Cache Torrent Info Locally. Use this build together with OpenInfo 7.0.79 or later.
+[REMOVED] The Local/NAS File Scraper (Settings > Providers > Local Files) and "Move Completed Downloads to Local Library" (Settings > Downloads), which only fed that scraper.
+
 [B]3.9.314[/B]
 [CHANGE] Cross-Service Sync now waits while Kodi is busy starting a video (scraping, source select, resolving, buffering, the moment after a stop, pre-scrape and background searches, and the last 5 minutes of a video), at most 15 minutes. It still runs during normal playback.
 [CHANGE] A sync already running pauses briefly between its steps while a video is being started.

@@ -1722,31 +1722,6 @@ class GlobalVariables:
     def wetrakr_active(self):
         return bool(self.get_setting('wetrakr.auth')) and self.get_bool_setting('wetrakr.enabled', True)
 
-    def local_scraping_configured(self):
-        """Settings-only check, no I/O — safe to call from the synchronous dispatch path."""
-        if not self.get_bool_setting('local.fileInspection'):
-            return False
-        for setting_id in ('local.location', 'download.location'):
-            folder = (self.get_setting(setting_id) or '').strip()
-            if folder and folder.lower() != 'userdata':
-                return True
-        return False
-
-    def local_playback_available(self):
-        """Adds a filesystem liveness probe on top of local_scraping_configured() —
-        only call this from a worker thread, never the synchronous dispatch path."""
-        if not self.local_scraping_configured():
-            return False
-        tried = []
-        for setting_id in ('local.location', 'download.location'):
-            folder = (self.get_setting(setting_id) or '').strip()
-            if folder and folder.lower() != 'userdata':
-                tried.append(folder)
-                if xbmcvfs.exists(tools.ensure_path_is_dir(folder)):
-                    return True
-        self.log(f"Local scraper: configured folder(s) not accessible: {tried}", "info")
-        return False
-
     @cached_property
     def _premiumize_enabled(self):
         return bool(self.get_setting("premiumize.token") != "" and self.get_bool_setting("premiumize.enabled"))

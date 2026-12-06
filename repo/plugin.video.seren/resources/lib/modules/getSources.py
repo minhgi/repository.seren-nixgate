@@ -454,7 +454,6 @@ class Sources:
             self._create_hoster_threads()
             self._create_adaptive_threads()
             self._create_direct_threads()
-            self._create_local_threads()
 
             start_time = time.time()
             while (
@@ -464,7 +463,6 @@ class Sources:
                 + len(self.direct_providers)
                 + len(self.cloud_scrapers)
                 <= 0
-                and not g.local_scraping_configured()
             ):
                 self.runtime = time.time() - start_time
                 if self.runtime > 5:
@@ -503,7 +501,6 @@ class Sources:
                             + len(self.adaptive_providers)
                             + len(self.direct_providers)
                             + (1 if self.cloud_scrapers else 0)
-                            + (1 if g.local_scraping_configured() else 0)
                         )
                         * 100
                     )
@@ -1173,29 +1170,6 @@ class Sources:
             self.direct_threads.put(
                 self._get_provider_sources, self.item_information, i, 'direct', self._process_direct_source
             )
-
-    def _create_local_threads(self):
-        if self.background_refresh or not g.local_scraping_configured():
-            return
-        self.direct_threads.put(self._get_local_sources, self.item_information)
-
-    def _get_local_sources(self, info):
-        provider_name = 'LOCAL'
-        try:
-            self.sources_information['statistics']['remainingProviders'].append(provider_name)
-            if self.media_type == g.MEDIA_EPISODE:
-                simple_info = self._build_simple_show_info(info)
-            else:
-                simple_info = self._build_simple_movie_info(info)
-            from resources.lib.modules.local_scraper import LocalFileScraper
-            results = LocalFileScraper(self._prem_terminate).get_sources(info, simple_info)
-            if results:
-                self.sources_information['directSources'] += results
-        except Exception as e:
-            g.log(f"Local scraper failed: {e}", "warning")
-        finally:
-            with contextlib.suppress(ValueError):
-                self.sources_information['statistics']['remainingProviders'].remove(provider_name)
 
     def _check_local_torrent_database(self):
         if g.get_bool_setting('general.torrentCache'):

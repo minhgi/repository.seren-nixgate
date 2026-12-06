@@ -5575,22 +5575,6 @@ msgctxt "#31168"
 msgid "Backup, restore, or wipe Seren's settings and data"
 msgstr "Backup, restore, or wipe Seren's settings and data"
 
-msgctxt "#31169"
-msgid "Local Files"
-msgstr "Local Files"
-
-msgctxt "#31170"
-msgid "Local/NAS File Scraper"
-msgstr "Local/NAS File Scraper"
-
-msgctxt "#31171"
-msgid "Enable or disable scanning local or network-mounted (SMB/NFS) folders for video files matching your library. Uses the folder below and the Downloads location, if set."
-msgstr "Enable or disable scanning local or network-mounted (SMB/NFS) folders for video files matching your library. Uses the folder below and the Downloads location, if set."
-
-msgctxt "#31172"
-msgid "Local scraper folder"
-msgstr "Local scraper folder"
-
 msgctxt "#31173"
 msgid "Downloads"
 msgstr "Downloads"
@@ -5614,14 +5598,6 @@ msgstr "Limited"
 msgctxt "#31178"
 msgid "Concurrent Download Limit"
 msgstr "Concurrent Download Limit"
-
-msgctxt "#31179"
-msgid "Move Completed Downloads to Local Library"
-msgstr "Move Completed Downloads to Local Library"
-
-msgctxt "#31180"
-msgid "When enabled, a completed download is relocated into the Local Scraper folder, preserving any subfolder structure. Requires both the Downloads location and Local Scraper folder to be set."
-msgstr "When enabled, a completed download is relocated into the Local Scraper folder, preserving any subfolder structure. Requires both the Downloads location and Local Scraper folder to be set."
 
 msgctxt "#31181"
 msgid "Organize Downloads into Subfolders"
@@ -5914,10 +5890,6 @@ msgstr "Check installed provider packages for updates now and choose which one t
 msgctxt "#31253"
 msgid "Opens a window listing your installed provider packages, where you can view their details and toggle individual providers within each package on or off."
 msgstr "Opens a window listing your installed provider packages, where you can view their details and toggle individual providers within each package on or off."
-
-msgctxt "#31254"
-msgid "Folder Seren scans for local or NAS video files when Local/NAS File Scraper is enabled. Download Location (if set) is scanned as well - only one of the two needs to be set."
-msgstr "Folder Seren scans for local or NAS video files when Local/NAS File Scraper is enabled. Download Location (if set) is scanned as well - only one of the two needs to be set."
 
 msgctxt "#31255"
 msgid "Include Orion's torrent results when scraping. Only takes effect while Orion (Orionoid) above is enabled."
@@ -8277,14 +8249,6 @@ msgstr ""
 
 msgctxt "#31816"
 msgid "Shows a row at the top of a list that changes several titles at once: Restore Dropped Shows or Movies (Trakt, MDBList, WeTrakr), Restore Shows on Hold (WeTrakr) and Drop Shows on the Trakt watchlist. Turn off to hide all of them. A single title can still be changed from its own menu."
-msgstr ""
-
-msgctxt "#31817"
-msgid "Prefetch sources when an OpenInfo page stays open"
-msgstr ""
-
-msgctxt "#31818"
-msgid "Queues the silent re-scrape for the movie, or its next-up episode, after about 8 seconds spent on its OpenInfo page. Uses provider and debrid requests for titles you may not end up playing."
 msgstr ""
 
 msgctxt "#31819"
