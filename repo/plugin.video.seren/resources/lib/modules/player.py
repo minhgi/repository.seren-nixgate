@@ -284,6 +284,7 @@ class SerenPlayer(xbmc.Player):
 
         # Manually trigger start state
         self.playback_started = True
+        self._clear_start_hold()
         self._claim_cleanup()
         self.playback_timestamp = time.time()
         try:
@@ -511,11 +512,19 @@ class SerenPlayer(xbmc.Player):
 
     # endregion
 
+    @staticmethod
+    def _clear_start_hold():
+        """Cross-Service Sync: the video is up, so the "starting" hold of this play request ends."""
+        from resources.lib.modules import bridgeHold
+
+        bridgeHold.clear_hold("Seren.Start")
+
     def _start_playback(self):
         if self.playback_started:
             return
 
         self.playback_started = True
+        self._clear_start_hold()
         self._claim_cleanup()
         self.playback_timestamp = time.time()
         self._running_path = self.getPlayingFile()
@@ -533,6 +542,9 @@ class SerenPlayer(xbmc.Player):
         if self._end_playback_done:
             return
         self._end_playback_done = True
+        from resources.lib.modules import bridgeHold
+
+        bridgeHold.set_hold("Seren.Quiet", bridgeHold.QUIET)  # Cross-Service Sync waits a moment after a video stops
         g.clear_playback_marker(self._playback_marker)
         locale_playback.restore_catalog_locale(self._locale_backup)
         self._handle_bookmark()

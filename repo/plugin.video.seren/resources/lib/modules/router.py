@@ -536,6 +536,11 @@ def dispatch(params):
         play_token = ""
 
         try:
+            # Cross-Service Sync waits while this item is scraped and started (modules/bridgeHold.py)
+            from resources.lib.modules import bridgeHold
+
+            bridgeHold.set_hold("Seren.Start", bridgeHold.START)
+
             # Check to confirm user has a debrid provider authenticated and enabled
             if not g.premium_check() and ProviderCache().debrid_providers_enabed():
                 xbmcgui.Dialog().ok(
@@ -857,6 +862,7 @@ def dispatch(params):
 
                         new_link = None
                         try:
+                            bridgeHold.set_hold("Seren.Start", bridgeHold.START)
                             window = SourceSelect(
                                 *_SM().confirm_skin_path("source_select.xml"),
                                 item_information=ii,
@@ -911,15 +917,20 @@ def dispatch(params):
             g.cancel_playback()
         finally:
             g.release_play_start(play_token)
+            from resources.lib.modules import bridgeHold
+
+            bridgeHold.clear_hold("Seren.Start")
 
     elif action == "preScrape":
 
         from resources.lib.database.skinManager import SkinManager
+        from resources.lib.modules import bridgeHold
         from resources.lib.modules import helpers
 
         try:
             from resources.lib.common import tools
 
+            bridgeHold.set_hold("Seren.PreScrape", bridgeHold.PRESCRAPE)
             item_information = tools.get_item_information(action_args)
 
             # Get Sources
@@ -950,6 +961,7 @@ def dispatch(params):
                     g.log("Pre-scrape: watchdog on, resolve left to playback", "info")
         finally:
             g.set_runtime_setting("tempSilent", False)
+            bridgeHold.clear_hold("Seren.PreScrape")
 
         g.log("Pre-scraping completed")
 
@@ -982,7 +994,13 @@ def dispatch(params):
                     return
             g.log(f"{label}: re-scraping trakt id {item_information.get('trakt_id')}", "info")
             refresher = Sources(item_information, background_refresh=True, quiet=label == "Prefetch")
-            refresher.get_sources()
+            from resources.lib.modules import bridgeHold
+
+            bridgeHold.set_hold("Seren.Prefetch", bridgeHold.PREFETCH)  # Cross-Service Sync waits while this search runs
+            try:
+                refresher.get_sources()
+            finally:
+                bridgeHold.clear_hold("Seren.Prefetch")
             if item_information["info"]["mediatype"] == g.MEDIA_EPISODE:
                 noun, newest = "episode", refresher.torrent_cache.get_episode_release_expiry(item_information)
             else:

@@ -433,6 +433,9 @@ class PlaybackWatchdog(xbmc.Player):
             result = self._try_play(stream_link, source, item_information)
 
             if result == "success":
+                from resources.lib.modules import bridgeHold
+
+                bridgeHold.clear_hold("Seren.Start")
                 g.log(
                     f"Watchdog: Playback committed after {attempts} attempt(s)",
                     "info",
@@ -507,6 +510,11 @@ class PlaybackWatchdog(xbmc.Player):
         # Let Kodi deliver callbacks that are already waiting (earlier playback, the previous attempt's stop) before the
         # flags are cleared, so they cannot land inside this attempt. _playback_ended() catches any that still do.
         self._monitor.waitForAbort(0.2)
+
+        # Cross-Service Sync waits while this attempt starts (modules/bridgeHold.py), retries included
+        from resources.lib.modules import bridgeHold
+
+        bridgeHold.set_hold("Seren.Start", bridgeHold.START)
 
         # Reset state
         self._playback_error = False

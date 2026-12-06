@@ -1,3 +1,7 @@
+[B]3.9.314[/B]
+[CHANGE] Cross-Service Sync now waits while Kodi is busy starting a video (scraping, source select, resolving, buffering, the moment after a stop, pre-scrape and background searches, and the last 5 minutes of a video), at most 15 minutes. It still runs during normal playback.
+[CHANGE] A sync already running pauses briefly between its steps while a video is being started.
+
 [B]3.9.313[/B]
 [NEW] The Playing Next popup shows the next episode's plot in its top right corner, when there is one.
 
