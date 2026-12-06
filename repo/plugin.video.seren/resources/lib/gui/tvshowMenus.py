@@ -616,7 +616,7 @@ class Menus:
             hide_unaired=False,
             hide_watched=False,
         )
-        if g.PAGE == 1 and g.get_bool_setting("general.dropped.restoreHeader", True):
+        if g.PAGE == 1 and g.get_bool_setting("general.dropped.restoreHeader", False):
             g.add_directory_item(
                 g.get_language_string(31521),
                 action="traktWatchlistBulkDrop",
@@ -677,7 +677,7 @@ class Menus:
     def dropped_shows(self):
         paginate = not g.get_bool_setting("general.paginatetraktlists")
         hide_watched = g.get_bool_setting("trakt.dropped.hideWatched")
-        show_restore = g.get_bool_setting("general.dropped.restoreHeader", True)
+        show_restore = g.get_bool_setting("general.dropped.restoreHeader", False)
         trakt_list = self.shows_database.extract_trakt_page(
             "users/hidden/dropped",
             type="show",

@@ -30,7 +30,7 @@
 				</setting>
 				<setting id="general.dropped.restoreHeader" type="boolean" label="31815" help="31816">
 					<level>0</level>
-					<default>true</default>
+					<default>false</default>
 					<control type="toggle"/>
 				</setting>
 				<setting id="general.genres.endpoint.movies" type="integer" label="30447" help="31220">
