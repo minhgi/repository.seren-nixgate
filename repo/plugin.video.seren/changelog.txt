@@ -1,3 +1,6 @@
+[B]3.9.317[/B]
+[CHANGE] Scraper tiers and the seed-count lookup now use the renamed a4kScrapers provider "therarbg" (a4kScrapers 2.99.178; it was "torrentgalaxy", whose site torrentgalaxy.one no longer exists). It stays in Tier 6, and a tracker named TorrentGalaxy still maps to it. Use this build together with a4kScrapers 2.99.178 or later.
+
 [B]3.9.316[/B]
 [CHANGE] "Show Restore and Drop rows at the top of lists" (Settings > General) is now off by default for new installs, so the Restore Dropped Shows / Movies, Restore Shows on Hold and Drop Shows on the Trakt watchlist rows no longer sit at the top of the lists until it is turned on. An install that already has it on keeps it on: turn it off there if you do not want the rows. Single titles can still be dropped or restored from their own menu.
 
