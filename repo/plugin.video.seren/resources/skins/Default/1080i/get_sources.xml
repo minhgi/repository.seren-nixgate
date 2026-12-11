@@ -122,7 +122,8 @@
 		<control type="label">
 			<animation effect="fade" end="0" time="350">WindowClose</animation>
 			<animation effect="fade" time="350">WindowOpen</animation>
-			<top>110</top>
+			<top>676</top>
+			<height>40</height>
 			<centerleft>50%</centerleft>
 			<width>100%</width>
 			<font>font12</font>
@@ -326,6 +327,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -334,6 +337,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -342,6 +347,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -350,6 +357,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -358,6 +367,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -372,6 +383,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>10</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -387,6 +400,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -395,6 +410,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -403,6 +420,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -411,6 +430,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -419,6 +440,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -434,6 +457,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>10</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -449,6 +474,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -457,6 +484,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -465,6 +494,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -473,6 +504,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -481,6 +514,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -496,6 +531,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>10</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -511,6 +548,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -519,6 +558,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -527,6 +568,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -535,6 +578,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -543,6 +588,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -558,6 +605,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>10</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -573,6 +622,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -581,6 +632,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -589,6 +642,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -597,6 +652,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -605,6 +662,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -620,6 +679,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>10</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -635,6 +696,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -643,6 +706,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -651,6 +716,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -659,6 +726,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -667,6 +736,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -682,6 +753,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>10</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -697,6 +770,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -705,6 +780,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -713,6 +790,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -721,6 +800,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -729,6 +810,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -744,6 +827,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>10</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -758,6 +843,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>$INFO[Window().Property(settings.color)]</textcolor>
@@ -766,6 +853,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>$INFO[Window().Property(settings.color)]</textcolor>
@@ -774,6 +863,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>$INFO[Window().Property(settings.color)]</textcolor>
@@ -782,6 +873,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>$INFO[Window().Property(settings.color)]</textcolor>
@@ -790,6 +883,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>$INFO[Window().Property(settings.color)]</textcolor>
@@ -804,6 +899,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>10</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -818,6 +915,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -826,6 +925,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -834,6 +935,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -842,6 +945,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -850,6 +955,8 @@
 
 					<control type="label">
 						<font>font12</font>
+						<height>60</height>
+						<aligny>center</aligny>
 						<align>center</align>
 						<width>120</width>
 						<textcolor>FFDDDDDD</textcolor>
@@ -859,12 +966,14 @@
 			</control>
 
 			<control type="group">
-				<top>220</top>
+				<top>250</top>
 				<animation effect="fade" end="0" time="350">WindowClose</animation>
 				<animation effect="fade" time="350" condition="String.IsEqual(Window().Property(process_started),true)">Conditional</animation>
 
 				<control type="label">
 					<font>font12</font>
+					<height>60</height>
+					<aligny>center</aligny>
 					<align>center</align>
 					<textcolor>FFDDDDDD</textcolor>
 					<label>$ADDON[plugin.video.seren 30250]: $INFO[Window().Property(remaining_providers_count)]</label>
@@ -873,6 +982,8 @@
 
 				<control type="label">
 					<font>font12</font>
+					<height>60</height>
+					<aligny>center</aligny>
 					<align>center</align>
 					<textcolor>FFDDDDDD</textcolor>
 					<label>$INFO[Window().Property(remaining_providers_list)]</label>

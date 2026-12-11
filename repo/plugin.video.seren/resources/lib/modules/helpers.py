@@ -201,6 +201,8 @@ class SourcesHelper:
         :return: the sorted sources to go on with, or None when the next episode is already starting
         """
         state = continuity_match_state(item_information, sources)
+        if state:
+            self._note_pin(item_information, state[1])
         if not state or state[1]:
             return sources
         flag = f"continuity_fullscrape.{item_information.get('trakt_id')}"
@@ -233,9 +235,22 @@ class SourcesHelper:
         if not merged:
             return sources
         after = continuity_match_state(result[2], merged)
+        if after and after[1]:
+            self._note_pin(item_information, True)
         g.log(f"Pre-scrape: full scrape done, {len(merged)} sources, same release "
               f"{'found' if after and after[1] else 'not found'}", "info")
         return merged
+
+    @staticmethod
+    def _note_pin(item_information, hit):
+        """Only a pin can go stale (see release_memory.PIN_STALE_AFTER); a plain remembered record is
+        overwritten by whatever gets played next, match or not, and so self-heals on its own."""
+        misses = release_memory.note_pin_result(item_information["info"].get("trakt_show_id"),
+                                                  item_information.get("trakt_id"), hit)
+        if misses == release_memory.PIN_STALE_AFTER:
+            g.log(f"Keep Same Release: the pinned release for this show was not found for {misses} episodes in "
+                  f"a row - it may no longer be released; unpin it in Source Select to let Seren pick again",
+                  "warning")
 
     def _full_scrape_fallback(self, sources, result, item_information):
         """The normal scrape found fewer playable sources than scraping.fullScrapeFallbackMin and one of the

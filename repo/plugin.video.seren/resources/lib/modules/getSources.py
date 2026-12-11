@@ -224,6 +224,38 @@ def pack_range_excludes(torrent, item_information):
     return bool(covered) and not any(episodes & c for c in covered)
 
 
+_SINGLE_EP_RE = re.compile(r"\bs(\d{1,2})\s?e(\d{1,3})(?!\d)")
+# An episode titled with a clock time ('S02E04 - 10:00 AM') must not read as the range 'E04-10'
+_DASH_CLOCK_RE = re.compile(r"-\s?\d{1,2}[: ]\d{2}\s?[ap] ?m\b")
+
+
+def single_episode_pack_verdict(torrent, item_information):
+    """For a torrent labelled season/show pack whose name states exactly one episode: 'single' when it is this
+    episode, 'other' when it is another episode of this season, None otherwise (leave it alone)."""
+    info = (item_information or {}).get("info", {})
+    if info.get("mediatype") != g.MEDIA_EPISODE or torrent.get("package") not in ("season", "show"):
+        return None
+    title = re.sub(r"[._]+", " ", str(torrent.get("release_title") or "").lower())
+    title = _DASH_CLOCK_RE.sub(" ", title)
+    if "complete" in title or "season" in title or _PACK_MULTI_SEASON_RE.search(title) \
+            or _PACK_EP_RANGE_RE.search(title) or _PACK_EP_MULTI_RE.search(title):
+        return None
+    stated = {(int(s), int(e)) for s, e in _SINGLE_EP_RE.findall(title)}
+    if len(stated) != 1:
+        return None
+    (s, e), = stated
+    season, episode = _int_or_none(info.get("season")), _int_or_none(info.get("episode"))
+    alt_season, alt_episode = _int_or_none(info.get("alternative_season")), _int_or_none(info.get("alternative_episode"))
+    pairs = {(season, episode)}
+    if alt_episode is not None:
+        pairs.add((alt_season if alt_season is not None else season, alt_episode))
+    if (s, e) in pairs:
+        return "single"
+    if s in {season, alt_season}:
+        return "other"
+    return None
+
+
 class Sources:
     """
     Handles fetching and processing of available sources for provided meta data
@@ -1740,8 +1772,11 @@ class Sources:
             self.torrent_cache.clear_item(self.item_information)
 
     def _get_local_torrent_results(self):
-        # The stored rows stay as they are: a range pack is right for the episodes it does cover
-        relevant_torrents = self._drop_out_of_range_packs(self.torrent_cache.get_torrents(self.item_information))
+        # Stored rows stay as they are: a range pack is right for the episodes it does cover; single-episode rows
+        # mislabelled as packs are relabelled/hidden in memory only
+        relevant_torrents = self._drop_out_of_range_packs(
+            self._fix_single_episode_packs(self.torrent_cache.get_torrents(self.item_information))
+        )
 
         if len(relevant_torrents) > 0:
             for torrent in relevant_torrents:
@@ -2038,6 +2073,7 @@ class Sources:
                     with self._perf_lock:
                         self._perf_hashes.setdefault(provider_name.lower(), set()).update(torrent_results)
 
+                    torrent_results = {t['hash']: t for t in self._fix_single_episode_packs(list(torrent_results.values()))}
                     self._store_torrent_results(torrent_results.values())
                     torrent_results = {t['hash']: t for t in self._drop_out_of_range_packs(list(torrent_results.values()))}
 
@@ -2894,6 +2930,39 @@ class Sources:
             return 0
 
         return int(torrent['seeds'])
+
+    def _fix_single_episode_packs(self, torrents):
+        """Season/show-labelled results whose name states one episode: this episode -> single, another -> left out."""
+        kept, converted, hidden = [], 0, 0
+        for t in torrents:
+            verdict = single_episode_pack_verdict(t, self.item_information)
+            if verdict == "other":
+                hidden += 1
+                continue
+            if verdict == "single":
+                # A pack's size was divided by the episode count when the result was processed (see _torrent_filesize);
+                # as a single episode it is the whole file, so give back what was divided
+                count = self._pack_divisor(t, self.item_information)
+                if count > 1 and "episode_size" not in t:
+                    try:
+                        t["size"] = float(t.get("size", 0)) * count
+                    except (ValueError, TypeError):
+                        pass
+                t["package"] = "single"
+                converted += 1
+            kept.append(t)
+        if converted or hidden:
+            g.log(f"Single-episode packs: {converted} relabelled as single, {hidden} of other episodes hidden", "info")
+        return kept
+
+    @staticmethod
+    def _pack_divisor(torrent, info):
+        """The number _torrent_filesize divided this pack's size by (0 when it is not a pack)."""
+        key = {"show": "show_episode_count", "season": "episode_count"}.get(torrent.get("package"))
+        try:
+            return int(info.get(key, 0) or 0) if key else 0
+        except (ValueError, TypeError):
+            return 0
 
     def _drop_out_of_range_packs(self, torrents):
         kept = [t for t in torrents if not pack_range_excludes(t, self.item_information)]

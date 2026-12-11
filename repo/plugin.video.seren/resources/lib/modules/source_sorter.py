@@ -66,6 +66,17 @@ def prepare_last(record):
             **{k: record.get(k, "") for k in ("hash", "group", "quality", "src", "codec", "hdr")}}
 
 
+# Health floor for a tier-3/4 continuity override. A non-torrent match is never judged by this. A dead
+# (uncached, 0-seed) torrent match is also demoted by any playable non-torrent alternative, a cached torrent
+# alternative, or an uncached torrent alternative with a real (>=ALT_MIN) seed count. For a non-zero-seed
+# uncached match: ALT_MIN keeps a list where everything is thin (3 vs 1) from flipping order; RATIO ("an order
+# of magnitude") keeps 15-vs-100 an override while demoting 5-vs-100; SAFE stops a well-seeded match (200 vs
+# 5000) from ever being demoted just because the alternative is bigger still.
+_HEALTH_ALT_MIN = 20
+_HEALTH_RATIO = 10
+_HEALTH_SAFE = 50
+
+
 def continuity_tier(last, source):
     """
     How closely a source continues the stored release, highest first:
@@ -585,7 +596,12 @@ class SourceSorter:
         has_continuity = bool(self.sort_methods) and self.sort_methods[0][0] == self._get_last_release_name_sort_key
         rest = list(self.sort_methods[1:]) if has_continuity else list(self.sort_methods)
         max_tier = max((continuity_tier(self._last_release, s) for s in sources_list), default=0) if has_continuity else 0
-        demote = has_continuity and not self._pinned and max_tier < 3
+        # Health floor: a pin is never second-guessed (same precedent as the M9 pack guess below); only a
+        # tier-3/4 match actually present (max_tier >= 3) is ever checked, and only when it looks unhealthy.
+        health_demote = has_continuity and not self._pinned and max_tier >= 3 and self._continuity_unhealthy(sources_list)
+        if health_demote:
+            g.log("Keep Same Release: matching release looks unhealthy (seeds), demoted to a tiebreak", "info")
+        demote = has_continuity and not self._pinned and (max_tier < 3 or health_demote)
 
         # M9: promote season packs only when no near-certain continuation exists yet (a binge start:
         # the first episode ever played, a new season, or a stored release that is gone) and there is
@@ -646,6 +662,41 @@ class SourceSorter:
         # 4 same hash, 3 same release apart from episode number/title, 2 same group+quality+source+codec+HDR,
         # 1 same group+quality only, 0 no match — the user's own sort levels still order everything inside each tier.
         return continuity_tier(self._last_release, source)
+
+    def _continuity_unhealthy(self, sources_list):
+        """
+        Whether every tier-3/4 continuity match in sources_list looks too unhealthy to trust as an override.
+
+        Seeds only mean something for a torrent still awaiting caching: the next-episode play list is mostly
+        torrents already cached on a debrid service, which play regardless of seed count, and a cached torrent
+        reading 0 seeds usually just means the site lookup hasn't run yet (_backfill_seed_data), not that it is
+        dead. So a non-torrent match, or a cached (debrid_provider-bearing) torrent reading 0, is never judged
+        unhealthy here on its own — only an uncached torrent reading 0 when something playable exists beside it,
+        or a torrent clearly outclassed by a well-seeded non-matching torrent alternative, is.
+        """
+        tiers = [(continuity_tier(self._last_release, s), s) for s in sources_list]
+        matches = [s for t, s in tiers if t >= 3]
+        if not matches or any(s.get("type") != "torrent" for s in matches):
+            return False
+        alts = [s for t, s in tiers if t < 3]
+        best = max(matches, key=self._get_seeders_sort_key)
+        m = self._get_seeders_sort_key(best)
+        if m == 0:
+            # 0 seeds means dead only when no matching copy is itself cached (a cached copy plays regardless
+            # of seeds) — checked over ALL matching copies, not just the highest-seeded one picked above.
+            if any(s.get("debrid_provider") for s in matches):
+                return False
+            # A dead match loses to anything that can actually play: a non-torrent source, a cached torrent,
+            # or an uncached torrent with a real seed count.
+            return any(s.get("type") != "torrent" or s.get("debrid_provider")
+                       or self._get_seeders_sort_key(s) >= _HEALTH_ALT_MIN for s in alts)
+        torrent_alts = [s for s in alts if s.get("type") == "torrent"]
+        if not torrent_alts:
+            return False
+        best_alt = max(self._get_seeders_sort_key(s) for s in torrent_alts)
+        if best_alt < _HEALTH_ALT_MIN:
+            return False
+        return m < _HEALTH_SAFE and m * _HEALTH_RATIO <= best_alt
 
     @staticmethod
     def _get_audio_channels_sort_key(source):

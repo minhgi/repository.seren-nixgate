@@ -143,3 +143,41 @@ def recall_pin(show_id):
     except Exception as e:
         g.log(f"Release pin: could not read: {e}", "warning")
     return None
+
+
+# Episodes in a row with no source matching the pin before it's worth telling the user the group may have
+# disbanded. Only a pin can go stale this way: an unpinned record is overwritten by whatever gets played next,
+# match or not, so it self-heals on its own (see remember()).
+PIN_STALE_AFTER = 3
+
+
+def note_pin_result(show_id, episode_id, hit):
+    """
+    Count an episode whose pre-scrape found no source matching this show's pin, and return the new count of such
+    episodes in a row. Returns 0 when nothing new was counted: no pin, a hit (which resets the count), or the same
+    episode pre-scraped again, so a caller acting on a given count does so only once.
+    pin()/unpin() already start a fresh dict or clear the key, so neither needs to touch this separately.
+    """
+    try:
+        value = g.CACHE.get(_PIN_KEY.format(show_id))
+        if not (isinstance(value, dict) and value.get("title")):
+            return 0
+        misses = int(value.get("misses") or 0)
+        if hit:
+            if not misses:
+                return 0
+            value["misses"] = 0
+            value.pop("miss_ep", None)
+            g.CACHE.set(_PIN_KEY.format(show_id), value, expiration=_PIN_EXPIRATION)
+            return 0
+        elif value.get("miss_ep") == episode_id:
+            return 0
+        else:
+            misses += 1
+            value["misses"] = misses
+            value["miss_ep"] = episode_id
+        g.CACHE.set(_PIN_KEY.format(show_id), value, expiration=_PIN_EXPIRATION)
+        return misses
+    except Exception as e:
+        g.log(f"Release pin: could not update the miss count: {e}", "warning")
+        return 0

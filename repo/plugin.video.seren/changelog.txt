@@ -1,3 +1,23 @@
+[B]3.9.324[/B]
+[FIX] Episode sources: a result that was labelled as a pack but names one episode is now shown with the size its provider reported, not that size divided by the episode count (it showed about 1/15 of the real size, which size filters could hide).
+
+[B]3.9.323[/B]
+[FIX] Scraping window: the "running a full scrape" message now sits below the progress bar.
+[FIX] Scraping window: the list of providers still running is now centred between the quality rows instead of sitting against the 1080p row.
+
+[B]3.9.321[/B]
+[FIX] Episode sources: a result labelled as a season or show pack whose name states one episode is now treated as that single episode, so it passes content verification; ones naming another episode of the season are no longer listed.
+
+[B]3.9.320[/B]
+[FIX] Keep the Same Release for Next Episodes: the note about a pinned release that has not been found for 3 episodes is written to the Kodi log once, not again each time the same episode is pre-scraped.
+
+[B]3.9.319[/B]
+[CHANGE] Keep the Same Release for Next Episodes: a dead, not-yet-cached matching torrent now also loses to any alternative that can actually play - a cached, cloud or hoster source, or another not-yet-cached torrent with a real seed count - not only to a well-seeded uncached one.
+[CHANGE] Keep the Same Release for Next Episodes: when a pinned release ("Always use this release") isn't found for 3 episodes in a row, a note is written to the Kodi log; it clears the moment the release is found again. Checked only during the pre-scrape of the next episode with auto-play on.
+
+[B]3.9.318[/B]
+[CHANGE] Keep the Same Release for Next Episodes: a matching release only outranks your own sort order when it looks healthy. A torrent match that is not yet cached and shows 0 seeders, or one clearly outclassed by a well-seeded non-matching torrent, now only breaks a tie instead of overriding your sort order. A release already cached on a debrid service is unaffected by its seed count, and a pin ("Always use this release") is never affected.
+
 [B]3.9.317[/B]
 [CHANGE] Scraper tiers and the seed-count lookup now use the renamed a4kScrapers provider "therarbg" (a4kScrapers 2.99.178; it was "torrentgalaxy", whose site torrentgalaxy.one no longer exists). It stays in Tier 6, and a tracker named TorrentGalaxy still maps to it. Use this build together with a4kScrapers 2.99.178 or later.
 
