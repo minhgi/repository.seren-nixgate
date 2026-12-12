@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.seren" version="3.9.326" name="Seren" provider-name="Nixgates">
+<addon id="plugin.video.seren" version="3.9.327" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -67,6 +67,9 @@
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
         <news>
+            Changelog 3.9.327
+[CHANGE] Tiered scraping: Tokyo Toshokan (a4kScrapers 2.99.186 or later) now runs in the anime tier.
+
             Changelog 3.9.326
 [FIX] Tiered scraping: the Tier Skip Threshold now counts only sources that pass your filters, so results your filters remove (4K with a 1080p limit, for example) no longer stop the scrape early. The automatic full scrape counts the same way, and does not run when the normal scrape already asked every provider.
 [NEW] Preemptive termination: the default source limit is now 10 (was 5). A limit you set yourself is kept.

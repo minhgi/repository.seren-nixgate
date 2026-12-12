@@ -79,7 +79,7 @@ SCRAPER_TIERS = {
     # Tier 0 — Cloud cache lookup (pre-crawled results from other users, instant if hit)
     'cached': 0,
     # Tier 1 — Anime (dedicated anime trackers, fast, return nothing for non-anime; auto-skipped for non-anime)
-    'animetosho': 1, 'nekobt': 1, 'nyaa': 1, 'subsplease': 1, 'tsukihime': 1,
+    'animetosho': 1, 'nekobt': 1, 'nyaa': 1, 'subsplease': 1, 'tokyotosho': 1, 'tsukihime': 1,
     # Tier 2 — Meta-indexers (Torrentio, Orionoid — large centralized indexes, fast single API call, pre-aggregated results)
     'oriontorrent': 2, 'torrentio': 2,
     # Tier 3 — Stremio Direct-Alt (Comet, MediaFusion, Meteor — standalone Stremio scrapers)
