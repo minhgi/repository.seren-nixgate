@@ -254,8 +254,8 @@ class SourcesHelper:
 
     def _full_scrape_fallback(self, sources, result, item_information):
         """The normal scrape found fewer playable sources than scraping.fullScrapeFallbackMin and one of the
-        scraping.fullScrapeFallback* settings is on: run a full scrape (Timeout setting, or the maximum timeout) and keep
-        the larger list. A cancelled, failed or smaller full scrape keeps the normal list. When neither found a playable
+        scraping.fullScrapeFallback* settings is on: run a full scrape (Timeout setting, or the maximum timeout) that does
+        not ask the providers again which already answered, and keep both scrapes' sources together. A cancelled, failed or smaller full scrape keeps the normal list. When neither found a playable
         source, the cache assist and cancelled playback the first scrape postponed happen now.
         Returns (result, the Sources object that produced it)."""
         mode = sources.fallback_mode
@@ -276,11 +276,16 @@ class SourcesHelper:
         full_sources = None
         full_result = None
         try:
-            full_sources = Sources(item_information, full_scrape=mode, fallback_note=note)
+            full_sources = Sources(item_information, full_scrape=mode, fallback_note=note, reuse_from=sources)
             full_result = full_sources.get_sources(overwrite_torrent_cache=True)
         except Exception:
             g.log_stacktrace()
         full_done = full_sources is not None and full_result is not None and not full_sources._canceled_by_user
+        if full_done and full_result[1]:
+            # Nothing the first list had may get lost: the fallback did not ask every provider a second time
+            full_result = (self._merge_sources(result[0] if result else [], full_result[0]),
+                           self._merge_sources(result[1] if found else [], full_result[1]), full_result[2])
+            full_sources.passing_count = full_sources._count_passing(full_result[1])
         full_found = len(full_result[1]) if full_done and full_result[1] else 0
         full_passing = (full_sources.passing_count or 0) if full_done else 0
         if full_found and (full_passing, full_found) >= (found_passing, found):

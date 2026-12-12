@@ -1250,7 +1250,8 @@ def dispatch(params):
                 score = pp.get_provider_score(s['provider'])
                 lines.append(
                     f"{s['provider'].upper()}{status_tag}  |  "
-                    f"Score: {score:.0f}  |  "
+                    + (f"Unique: {s['avg_unique_cached']:.1f} cached  |  " if s['unique_scrapes'] else "Unique: n/a  |  ")
+                    + f"Score: {score:.0f}  |  "
                     f"Avg: {s['avg_response_ms']:.0f}ms  |  "
                     f"Results: {s['avg_results']:.1f}/scrape  |  "
                     f"Scrapes: {s['scrape_count']}  |  "
@@ -1272,6 +1273,9 @@ def dispatch(params):
                     f"Consecutive Failures: {stat['consecutive_failures']}",
                     f"Total Results: {stat['total_results']}",
                     f"Total Cached: {stat['total_cached']}",
+                    f"Unique (no other provider had it): {stat['avg_unique']:.1f} per full scrape, "
+                    f"{stat['avg_unique_cached']:.1f} of them cached",
+                    f"Full scrapes measured: {stat['unique_scrapes']}",
                 ]
                 xbmcgui.Dialog().textviewer(
                     f"{stat['provider'].upper()} — Performance Details",

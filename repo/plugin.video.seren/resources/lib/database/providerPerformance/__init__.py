@@ -42,6 +42,10 @@ schema = {
 }
 
 
+# Added with ALTER TABLE, never through `schema`: any change to `schema` makes Database drop and rebuild this file empty
+UNIQUE_COLUMNS = ("total_unique", "total_unique_cached", "unique_scrapes")
+
+
 class ProviderPerformance(Database):
     """Persistent store for provider scraping performance metrics.
 
@@ -58,6 +62,39 @@ class ProviderPerformance(Database):
     def __init__(self):
         super().__init__(g.PROVIDER_PERF_DB_PATH, schema)
         self.table_name = next(iter(schema))
+        self._ensure_unique_columns()
+
+    def _ensure_unique_columns(self):
+        try:
+            present = {row.get("name") for row in (self.fetchall("PRAGMA table_info(provider_stats)") or [])}
+        except Exception as e:
+            g.log(f"ProviderPerformance: could not read the table columns: {e}", "warning")
+            return
+        for column in UNIQUE_COLUMNS:
+            if column in present:
+                continue
+            try:
+                self.execute_sql(f"ALTER TABLE provider_stats ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
+            except Exception as e:
+                # Another process (service and plugin open this file) may have added it a moment ago
+                g.log(f"ProviderPerformance: column {column} not added: {e}", "warning")
+
+    def record_unique(self, counts):
+        """Add one comparable scrape's unique yield: {provider: (releases no other provider had, cached among them)}."""
+        if not counts:
+            return
+        now = int(time.time())
+        try:
+            self.execute_sql(
+                "INSERT INTO provider_stats (provider, last_scrape_time, total_unique, total_unique_cached, unique_scrapes) "
+                "VALUES (?, ?, ?, ?, 1) ON CONFLICT(provider) DO UPDATE SET "
+                "total_unique = total_unique + excluded.total_unique, "
+                "total_unique_cached = total_unique_cached + excluded.total_unique_cached, "
+                "unique_scrapes = unique_scrapes + 1",
+                [(name.lower(), now, unique, cached) for name, (unique, cached) in counts.items()],
+            )
+        except Exception as e:
+            g.log(f"ProviderPerformance.record_unique error: {e}", "warning")
 
     def record_scrape(self, provider, results, cached, time_ms):
         """Record a successful scrape (results > 0 or results == 0 but no error).
@@ -219,12 +256,7 @@ class ProviderPerformance(Database):
         """
         provider = provider.lower()
         try:
-            row = self.fetchone(
-                "SELECT provider, scrape_count, total_results, total_cached, "
-                "total_time_ms, consecutive_failures, last_scrape_time, status "
-                "FROM provider_stats WHERE provider = ?",
-                (provider,),
-            )
+            row = self.fetchone("SELECT * FROM provider_stats WHERE provider = ?", (provider,))
             if row:
                 return self._row_to_dict(row)
             return None
@@ -238,11 +270,7 @@ class ProviderPerformance(Database):
         Returns list of dicts.
         """
         try:
-            rows = self.fetchall(
-                "SELECT provider, scrape_count, total_results, total_cached, "
-                "total_time_ms, consecutive_failures, last_scrape_time, status "
-                "FROM provider_stats ORDER BY scrape_count DESC"
-            )
+            rows = self.fetchall("SELECT * FROM provider_stats ORDER BY scrape_count DESC")
             return [self._row_to_dict(row) for row in (rows or [])]
         except Exception as e:
             g.log(f"ProviderPerformance.get_all_stats error: {e}", "warning")
@@ -396,10 +424,13 @@ class ProviderPerformance(Database):
             consecutive_failures = row.get("consecutive_failures", 0)
             last_scrape_time = row.get("last_scrape_time", 0)
             status = row.get("status", "active")
+            extra = [row.get(column, 0) for column in UNIQUE_COLUMNS]
         else:
             # Tuple fallback
             provider, scrape_count, total_results, total_cached, \
-                total_time_ms, consecutive_failures, last_scrape_time, status = row
+                total_time_ms, consecutive_failures, last_scrape_time, status = row[:8]
+            extra = list(row[8:11]) or [0, 0, 0]
+        total_unique, total_unique_cached, unique_scrapes = (int(value or 0) for value in extra)
         # SQLite may return strings for integer columns in some configurations
         scrape_count = int(scrape_count or 0)
         total_results = int(total_results or 0)
@@ -417,6 +448,11 @@ class ProviderPerformance(Database):
             "consecutive_failures": consecutive_failures,
             "last_scrape_time": last_scrape_time,
             "status": status or "active",
+            "total_unique": total_unique,
+            "total_unique_cached": total_unique_cached,
+            "unique_scrapes": unique_scrapes,
+            "avg_unique": round(total_unique / max(unique_scrapes, 1), 2),
+            "avg_unique_cached": round(total_unique_cached / max(unique_scrapes, 1), 2),
             "avg_response_ms": round(total_time_ms / sc, 1),
             "avg_results": round(total_results / sc, 2),
             "avg_cached": round(total_cached / sc, 2),

@@ -3747,8 +3747,8 @@ msgid "Tier Skip Threshold"
 msgstr "Tier Skip Threshold"
 
 msgctxt "#30670"
-msgid "Minimum cached sources that pass your filters needed before skipping remaining scraper tiers. Lower = faster (fewer choices), higher = more thorough. Set to 0 to always run all tiers."
-msgstr "Minimum cached sources that pass your filters needed before skipping remaining scraper tiers. Lower = faster (fewer choices), higher = more thorough. Set to 0 to always run all tiers."
+msgid "Minimum cached releases that pass your filters needed before skipping remaining scraper tiers. A release cached on several debrid services counts once. Lower = faster (fewer choices), higher = more thorough. Set to 0 to always run all tiers."
+msgstr "Minimum cached releases that pass your filters needed before skipping remaining scraper tiers. A release cached on several debrid services counts once. Lower = faster (fewer choices), higher = more thorough. Set to 0 to always run all tiers."
 
 msgctxt "#30671"
 msgid "Smart Auto-Delete"

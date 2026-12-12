@@ -1,3 +1,8 @@
+[B]3.9.328[/B]
+[CHANGE] Full scrape fallback: providers that already answered the normal scrape are not asked again. Their results are kept and only the rest are asked, so the fallback finishes sooner.
+[CHANGE] Tier Skip Threshold now counts releases: one release cached on several debrid services counts once, so more scrapes go on to later tiers.
+[NEW] Provider performance: shows how many releases only that provider had (and how many of those were cached), counted on scrapes that asked every tier.
+
 [B]3.9.327[/B]
 [CHANGE] Tiered scraping: Tokyo Toshokan (a4kScrapers 2.99.186 or later) now runs in the anime tier.
 

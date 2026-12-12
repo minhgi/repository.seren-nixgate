@@ -63,6 +63,7 @@ AIRING_TORRENT_CACHE_DAYS = 3
 # Warm-cache runs complete instantly (Event already set by the time we wait).
 _CACHE_CHECK_GRACE_SECONDS = 20
 _ORCHESTRATOR_SENTINEL = "TORRENT_ORCHESTRATOR"
+_REUSE_SENTINEL = "REUSED CACHE CHECK"
 # Seconds a tier waits for its last few providers once the rest are done (setting scraping.stragglerGrace, 0 = off)
 STRAGGLER_GRACE_SECONDS = 5
 # Full Scrape (Max Timeout) button in source select: the scrape may take as long as the Timeout setting allows at
@@ -262,7 +263,7 @@ class Sources:
     """
 
     def __init__(self, item_information, background_refresh=False, quiet=False, full_scrape=False, allow_fallback=False, fallback_note=None,
-                 stop_check=None):
+                 stop_check=None, reuse_from=None):
         self.hash_regex = re.compile(r'btih:(.*?)(?:&|$)')
         # A full scrape is asked for by the user (Full Scrape buttons in source select): every enabled provider of
         # every enabled tier is asked and nothing ends the scrape early - Tier 0 (stored releases) is ignored,
@@ -271,6 +272,9 @@ class Sources:
         # timeout to FULL_SCRAPE_MAX_TIMEOUT_SECONDS. Unlike a background refresh it shows its progress window and
         # still runs hosters, cloud inspection and the other providers.
         self.full_scrape = full_scrape
+        # The one exception: the full scrape fallback hands in the normal scrape it follows (reuse_from), and the
+        # torrent providers that answered that one completely are not asked again (_seed_from_first_scrape).
+        self._reuse_from = reuse_from if full_scrape else None
         # A background refresh re-scrapes an item whose stored (Tier 0) releases are getting old while the user plays
         # from them. It shows nothing, ignores Tier 0 so the live providers are really asked, and never touches
         # playback (no cancel_playback, no cache assist).
@@ -297,6 +301,12 @@ class Sources:
         self._perf_records = []
         self._perf_lock = threading.Lock()
         self._perf_hashes = {}  # {provider (lowercase): set of hashes it returned this scrape}
+        self._live_hashes = {}  # the same, never emptied: what a fallback scrape may carry over
+        self._answered_providers = set()  # torrent providers that answered completely (lowercase)
+        self._finalised = False    # results are being assembled: an answer from now on was not waited for
+        self._reused_providers = set()  # fallback only: not asked again
+        self._reused_hashes = {}
+        self._reuse_recheck = []   # carried torrents whose debrid cache state is still unknown
         self._preterm_branch_logged = False
         self._tier0_ttl_logged = False
         self._keepalive_timed_out = False  # keep-alive ended on the timeout rather than because providers drained
@@ -451,6 +461,8 @@ class Sources:
                 # Not cleared: if the user cancels, the item keeps its stored releases. The live results are stored
                 # over them when the scrape ends.
                 g.log("Full scrape: ignoring Tier 0, asking every enabled provider of every enabled tier", "info")
+                if self._reuse_from:
+                    self._seed_from_first_scrape()
             elif overwrite_torrent_cache:
                 self._clear_local_torrent_results()
             else:
@@ -488,6 +500,10 @@ class Sources:
 
             # Load threads for all sources
             self._create_torrent_threads()
+            if self._reuse_recheck:
+                # Registered before the thread starts, so the scrape cannot end while the check has yet to begin
+                self.sources_information['statistics']['remainingProviders'].append(_REUSE_SENTINEL)
+                self.torrent_threads.put(self._recheck_reused_torrents)
             self._create_hoster_threads()
             self._create_adaptive_threads()
             self._create_direct_threads()
@@ -752,6 +768,59 @@ class Sources:
             except ValueError:
                 pass
 
+    def _seed_from_first_scrape(self):
+        """Full scrape fallback: take over what the normal scrape's live providers already returned, so the providers that
+        answered completely are not asked again. Releases that only came from Tier 0 are not taken (as in any full
+        scrape). Debrid cache state is kept only for verified cached releases; everything else is checked again."""
+        first = self._reuse_from
+        # A straggler of the first scrape may still be adding: copy under its lock, and the answered list first, so
+        # every provider taken as answered has its results in the copy
+        with first._perf_lock:
+            self._reused_providers = set(first._answered_providers)
+            live_hashes = {name: set(hashes) for name, hashes in first._live_hashes.items()}
+        self._reused_hashes = {name: live_hashes.get(name, set()) for name in self._reused_providers}
+        live = set().union(*live_hashes.values()) if live_hashes else set()
+
+        info = self.sources_information
+        for release_hash, torrent in list(first.sources_information['allTorrents'].items()):
+            if release_hash in live:
+                info['allTorrents'][release_hash] = copy.copy(torrent)
+
+        verified = set()
+        for key, source in list(first.sources_information['torrentCacheSources'].items()):
+            if source.get('hash') not in live:
+                continue
+            carried = copy.copy(source)
+            if isinstance(carried.get('info'), (list, set)):
+                carried['info'] = type(carried['info'])(carried['info'])
+            info['torrentCacheSources'][key] = carried
+            release_hash = str(source.get('hash')).lower()
+            info['cached_hashes'].add(release_hash)
+            if not source.get('_cache_unverified'):
+                verified.add(release_hash)
+
+        # A cut cache check may have left a verified release unasked on another debrid service: check them all then
+        self._cache_checked_hashes = set() if first._cache_check_cut else set(verified)
+        self._reuse_recheck = [
+            torrent for release_hash, torrent in info['allTorrents'].items()
+            if str(release_hash).lower() not in self._cache_checked_hashes
+        ]
+        g.log(
+            f"Full scrape fallback: reusing {len(self._reused_providers)} providers that already answered "
+            f"({sorted(name.upper() for name in self._reused_providers)}); {len(info['allTorrents'])} torrents carried "
+            f"over, {len(self._reuse_recheck)} to cache-check again",
+            "info",
+        )
+
+    def _recheck_reused_torrents(self):
+        try:
+            TorrentCacheCheck(self).torrent_cache_check(list(self._reuse_recheck), self.item_information)
+        finally:
+            try:
+                self.sources_information['statistics']['remainingProviders'].remove(_REUSE_SENTINEL)
+            except ValueError:
+                pass
+
     def _get_cached_source_count(self):
         """Returns current count of VERIFIED cached torrent sources found so far.
         Reads directly from torrentCacheSources dict (updated in real-time by
@@ -763,13 +832,25 @@ class Sources:
         sources = list(self.sources_information.get('torrentCacheSources', {}).values())
         return sum(1 for source in sources if not source.get('_cache_unverified'))
 
-    def _count_passing(self, sources):
+    @staticmethod
+    def _release_key(source):
+        """What makes two sources the same release: the torrent hash, else the address. A source with neither counts
+        on its own."""
+        release_hash = str(source.get("hash") or "").lower()
+        if release_hash:
+            return "h", release_hash
+        url = str(source.get("url") or "").lower()
+        return ("u", url) if url else ("o", id(source))
+
+    def _count_passing(self, sources, releases=False):
         """How many of these sources the user will see: the ones passing their filters, de-duplicated the way source
-        select does it (one row per release and debrid service). Shows no dialog. If counting fails, every source
-        counts."""
+        select does it (one row per release and debrid service). releases=True counts each release once however many
+        debrid services have it (the tier skip). Shows no dialog. If counting fails, every source counts."""
         sources = list(sources)
         try:
             passing = list(self.source_sorter.filter_sources(sources))
+            if releases:
+                return len({self._release_key(source) for source in passing})
             if g.get_bool_setting("general.removeduplicates", True):
                 passing = SourceSorter._deduplicate_sources(passing)
             return len(passing)
@@ -780,9 +861,9 @@ class Sources:
             return len(sources)
 
     def _get_passing_cached_count(self):
-        """Verified cached torrent sources that pass the user's filters (see _get_cached_source_count)."""
+        """Verified cached torrent releases that pass the user's filters (see _get_cached_source_count)."""
         sources = list(self.sources_information.get('torrentCacheSources', {}).values())
-        return self._count_passing([source for source in sources if not source.get('_cache_unverified')])
+        return self._count_passing([source for source in sources if not source.get('_cache_unverified')], releases=True)
 
     def _reasons_not_all_asked(self):
         """Why a full scrape could still find more than this normal scrape did. Empty: every enabled provider of every
@@ -838,10 +919,15 @@ class Sources:
         # Group providers by tier, skipping blacklisted/disabled scrapers
         tier_groups = {}  # {1: [provider_tuples], 2: [...], ...}
         perf_skipped = []
+        reused = []
         for provider in self.torrent_providers:
             provider_name = provider[1].lower()
             if provider_name in SCRAPER_BLACKLIST:
                 g.log(f"Tiered scraping: Skipping blacklisted scraper '{provider_name}'", "info")
+                continue
+            # Full scrape fallback: this one already answered the normal scrape
+            if provider_name in self._reused_providers:
+                reused.append(provider_name.upper())
                 continue
             # Skip providers auto-disabled by performance learning
             if provider_name in disabled_providers:
@@ -851,6 +937,9 @@ class Sources:
             base_name = provider_name.split('(')[0].strip() if '(' in provider_name else provider_name
             tier = SCRAPER_TIERS.get(provider_name, SCRAPER_TIERS.get(base_name, 7))
             tier_groups.setdefault(tier, []).append(provider)
+
+        if reused:
+            g.log(f"Tiered scraping: Not asking {len(reused)} providers again: {reused}", "info")
 
         if perf_skipped:
             self._perf_skipped_any = True
@@ -1189,7 +1278,7 @@ class Sources:
             passing_count = self._get_passing_cached_count()
             g.log(
                 f"Tiered scraping: Tier {tier_num} complete — {cached_count} cached sources total, "
-                f"{passing_count} pass your filters",
+                f"{passing_count} releases pass your filters",
                 "info",
             )
 
@@ -1199,7 +1288,7 @@ class Sources:
                 for t in remaining_tiers:
                     skipped_providers.extend([p[1].upper() for p in tier_groups[t]])
                 g.log(
-                    f"Tiered scraping: {passing_count} cached sources passing your filters >= {tier_min_cached} threshold, "
+                    f"Tiered scraping: {passing_count} cached releases passing your filters >= {tier_min_cached} threshold, "
                     f"skipping Tiers {remaining_tiers} ({len(skipped_providers)} providers: {skipped_providers})",
                     "info",
                 )
@@ -1280,6 +1369,7 @@ class Sources:
 
     def _finalise_results(self):
         self._canceled_by_user = self.canceled
+        self._finalised = True
         monkey_requests.allow_provider_requests = False
         self._send_provider_stop_event()
 
@@ -2142,6 +2232,7 @@ class Sources:
 
                     with self._perf_lock:
                         self._perf_hashes.setdefault(provider_name.lower(), set()).update(torrent_results)
+                        self._live_hashes.setdefault(provider_name.lower(), set()).update(torrent_results)
 
                     torrent_results = {t['hash']: t for t in self._fix_single_episode_packs(list(torrent_results.values()))}
                     self._store_torrent_results(torrent_results.values())
@@ -2164,6 +2255,12 @@ class Sources:
                         g.log(f"{provider_name} cache check took {time.time() - start_time} seconds", "debug")
                 else:
                     self.sources_information[f'{provider_type}Sources'] += results
+
+            # Answered completely: not cut off by a cancel, a timeout or pre-termination, and still waited for
+            if provider_type == "torrentCache" and not (
+                self.canceled or self._preterm_fired or self._keepalive_timed_out or self._finalised
+            ):
+                self._answered_providers.add(provider_name.lower())
 
             self.running_providers.remove(provider_source)
 
@@ -3122,6 +3219,7 @@ class Sources:
         late=True is a straggler provider finishing after that write: its record is written on its own.
         Its hashes were never cache-checked, so its cached count is 0 and says nothing about the provider.
         """
+        reused_hashes = self._reused_hashes
         with self._perf_lock:
             records = self._perf_records
             self._perf_records = []
@@ -3149,7 +3247,12 @@ class Sources:
                 if not source.get('_cache_unverified') and source.get('hash')
             }
             cached_counts = {name: len(hashes & verified) for name, hashes in returned_hashes.items()}
-            self._log_provider_yield(returned_hashes, cached_counts, late)
+            # Who was asked for this item: the providers asked now and, in a fallback, those reused from before
+            population = dict(reused_hashes)
+            population.update(returned_hashes)
+            self._log_provider_yield(
+                population, {name: len(hashes & verified) for name, hashes in population.items()}, late
+            )
         except Exception as e:
             g.log(f"ProviderPerformance cached-yield count failed (non-fatal): {e}", "warning")
 
@@ -3158,6 +3261,16 @@ class Sources:
         except Exception as e:
             g.log(f"ProviderPerformance batch write error: {e}", "warning")
             return
+
+        # "Unique" only means something when everyone was asked, so other scrapes are not stored
+        if not late and self._tiers_all_asked and not self._perf_skipped_any and not self._stragglers_left_behind:
+            try:
+                torrent_names = {provider[1].lower() for provider in self.torrent_providers}
+                unique = self._unique_yield(records, reused_hashes, returned_hashes, verified, torrent_names)
+                pp.record_unique(unique)
+                g.log(f"Provider unique yield stored for {len(unique)} providers", "info")
+            except Exception as e:
+                g.log(f"ProviderPerformance unique-yield count failed (non-fatal): {e}", "warning")
 
         failed_providers = {name for name, _ms, _count, failed in records if failed}
         if not failed_providers:
@@ -3176,6 +3289,25 @@ class Sources:
         except Exception:
             pass
 
+
+    @staticmethod
+    def _unique_yield(records, reused_hashes, returned_hashes, verified, torrent_names):
+        """{provider: (hashes no other provider of this scrape returned, verified cached among them)} for every provider
+        that was asked without failing, plus the reused ones. Hoster, adaptive and direct providers return no torrents,
+        so they are left out."""
+        population = dict(reused_hashes)
+        population.update(returned_hashes)
+        credited = {name for name, _ms, _count, failed in records if not failed and name in torrent_names}
+        credited |= set(reused_hashes)
+        counts = {}
+        for name in credited:
+            others = set()
+            for other, hashes in population.items():
+                if other != name:
+                    others |= hashes
+            unique = population.get(name, set()) - others
+            counts[name] = (len(unique), len({str(h).lower() for h in unique} & verified))
+        return counts
 
     @staticmethod
     def _log_provider_yield(returned_hashes, cached_counts, late):
