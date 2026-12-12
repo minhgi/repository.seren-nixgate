@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.324" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.326" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -205,6 +205,13 @@
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
         <news>
+            Changelog 3.9.326
+[FIX] Tiered scraping: the Tier Skip Threshold now counts only sources that pass your filters, so results your filters remove (4K with a 1080p limit, for example) no longer stop the scrape early. The automatic full scrape counts the same way, and does not run when the normal scrape already asked every provider.
+[NEW] Preemptive termination: the default source limit is now 10 (was 5). A limit you set yourself is kept.
+
+            Changelog 3.9.325
+[NEW] Settings - Providers - Manage Provider Packages: "Reset Scraper Health" clears the failure count and temporary block that the anime torrent scrapers (nekobt, Nyaa, SubsPlease, TsukiHime) set on themselves after repeated connection errors, so you don't have to wait it out.
+
             Changelog 3.9.304
 [NEW] Source Select: "Always use this release for this show" pins a release per show, so every later episode uses it when available, ahead of your own sort order (needs Keep the Same Release for Next Episodes). Unpin with "Stop always using this release".
 [NEW] Prefer a Season Pack When Starting a Show (new setting, off by default): when no release from your last episode is available yet (the first episode, or a new season), a season pack is preferred over single-episode releases of the same quality, so later episodes play from the same torrent. Your own quality, source type and release group order still come first.

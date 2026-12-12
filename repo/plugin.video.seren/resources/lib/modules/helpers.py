@@ -260,8 +260,10 @@ class SourcesHelper:
         Returns (result, the Sources object that produced it)."""
         mode = sources.fallback_mode
         found = len(result[1]) if result and len(result) > 1 and result[1] else 0
-        g.log(f"Full scrape fallback ({'max' if mode == 'max' else 'timeout'}): the normal scrape found {found} playable sources", "info")
-        note = g.get_language_string(31768).format(found)
+        found_passing = sources.passing_count or 0
+        g.log(f"Full scrape fallback ({'max' if mode == 'max' else 'timeout'}): the normal scrape found {found} playable sources "
+              f"({found_passing} pass your filters)", "info")
+        note = g.get_language_string(31768).format(found_passing)
         g.notification(g.ADDON_NAME, note, time=8000)
         # The first scrape's progress window was closed a moment ago and Kodi is still taking it down: a window opened now
         # for the full scrape would be closed with it (it ran invisibly in 3.9.203), so wait until the old one is gone
@@ -280,11 +282,14 @@ class SourcesHelper:
             g.log_stacktrace()
         full_done = full_sources is not None and full_result is not None and not full_sources._canceled_by_user
         full_found = len(full_result[1]) if full_done and full_result[1] else 0
-        if full_found and full_found >= found:
-            g.log(f"Full scrape fallback: the full scrape found {full_found} playable sources", "info")
+        full_passing = (full_sources.passing_count or 0) if full_done else 0
+        if full_found and (full_passing, full_found) >= (found_passing, found):
+            g.log(f"Full scrape fallback: the full scrape found {full_found} playable sources ({full_passing} pass your filters)",
+                  "info")
             return full_result, full_sources
         if found:
-            g.log(f"Full scrape fallback: keeping the normal list ({found} sources; the full scrape found {full_found})", "info")
+            g.log(f"Full scrape fallback: keeping the normal list ({found} sources, {found_passing} passing; the full scrape found "
+                  f"{full_found}, {full_passing} passing)", "info")
             return result, sources
         final = full_sources if full_done else sources
         g.log("Full scrape fallback: no playable source in either scrape", "info")

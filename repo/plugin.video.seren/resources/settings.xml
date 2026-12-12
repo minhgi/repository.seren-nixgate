@@ -3120,6 +3120,14 @@
 					</constraints>
 					<control type="button" format="action"/>
 				</setting>
+				<setting id="providers.resetScraperHealth" type="action" label="31827" help="31828">
+					<level>0</level>
+					<data>RunPlugin(plugin://plugin.video.seren/?action=resetScraperHealth)</data>
+					<constraints>
+						<allowempty>true</allowempty>
+					</constraints>
+					<control type="button" format="action"/>
+				</setting>
 			</group>
 			<group id="3c" label="30814">
 				<setting id="scraping.orion" type="boolean" label="30815" help="30816">
@@ -3500,7 +3508,7 @@
 				</setting>
 				<setting id="preem.limit" type="integer" label="30125" help="31331" parent="preem.enabled">
 					<level>0</level>
-					<default>5</default>
+					<default>10</default>
 					<constraints>
 						<minimum>0</minimum>
 						<maximum>20</maximum>

@@ -1451,6 +1451,23 @@ def dispatch(params):
         )
 
         ProviderInstallManager().manual_update()
+
+    elif action == "resetScraperHealth":
+        import sys
+
+        if g.ADDON_USERDATA_PATH not in sys.path:
+            sys.path.append(g.ADDON_USERDATA_PATH)
+        try:
+            from providerModules.a4kScrapers import scraper_health
+        except Exception as e:
+            g.log(f"resetScraperHealth: a4kScrapers not importable: {e}", "error")
+            g.notification(g.ADDON_NAME, g.get_language_string(31830))
+        else:
+            names = ("nekobt", "nyaa", "subsplease", "tsukihime")  # scrapers that call scraper_health
+            for name in names:
+                scraper_health.reset(name)
+            g.notification(g.ADDON_NAME, g.get_language_string(31829).format(len(names)))
+
     elif action == "removeSearchHistory":
         from resources.lib.database.searchHistory import SearchHistory
 

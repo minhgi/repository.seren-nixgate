@@ -50,7 +50,7 @@ approved_qualities_set = set(approved_qualities)
 
 # Tiered scraping configuration
 # Scrapers are grouped by reliability and speed. Tier 0 runs first (cloud cache).
-# If any tier finds >= threshold cached sources, lower tiers are skipped.
+# If any tier finds >= threshold cached sources that pass the user's filters, lower tiers are skipped.
 # Threshold is user-configurable via Settings > Scraping > Tier Skip Threshold (default 10).
 TIER_MIN_CACHED_DEFAULT = 10  # Fallback if setting is missing
 
@@ -302,6 +302,11 @@ class Sources:
         self._keepalive_timed_out = False  # keep-alive ended on the timeout rather than because providers drained
         self._any_provider_failed = False  # some provider raised during this scrape
         self._stragglers_left_behind = False  # a tier moved on before all its providers answered
+        self._tiers_all_asked = False      # the tier loop ended without a break: every tier was asked
+        self._perf_skipped_any = False     # auto-disabled providers were left out (a full scrape retries them)
+        self._cache_check_cut = False      # a debrid cache check ran past its deadline
+        self._passing_count_error_logged = False
+        self.passing_count = None          # sources passing the user's filters, set by _finalise_results
         # The scrape window sets `canceled` whenever it closes, even after a normal finish, so whether the user
         # really cancelled is read once, when the results are finalised and the window is still open.
         self._canceled_by_user = False
@@ -611,6 +616,7 @@ class Sources:
                     while remaining and time.time() < deadline and not self.canceled:
                         xbmc.sleep(200)
                     if remaining:
+                        self._cache_check_cut = True
                         g.log(
                             f'Cache check grace (stage 1): timed out — {list(remaining)} still running, finalising with partial results',
                             'warning',
@@ -625,6 +631,7 @@ class Sources:
                 if completed:
                     g.log('Cache check grace (stage 2): debrid workers completed — proceeding to finalise', 'info')
                 else:
+                    self._cache_check_cut = True
                     g.log(f'Cache check grace (stage 2): timed out after {grace_seconds}s — finalising with partial results', 'warning')
 
             return self._finalise_results()
@@ -733,6 +740,8 @@ class Sources:
                 # Register the orchestrator here, synchronously, before the loop starts.
                 self.sources_information['statistics']['remainingProviders'].append(_ORCHESTRATOR_SENTINEL)
             self.torrent_threads.put(self._run_tiered_torrent_orchestrator)
+        else:
+            self._tiers_all_asked = True  # torrents are off: there is no tier to ask
 
     def _run_tiered_torrent_orchestrator(self):
         try:
@@ -753,6 +762,43 @@ class Sources:
         """
         sources = list(self.sources_information.get('torrentCacheSources', {}).values())
         return sum(1 for source in sources if not source.get('_cache_unverified'))
+
+    def _count_passing(self, sources):
+        """How many of these sources the user will see: the ones passing their filters, de-duplicated the way source
+        select does it (one row per release and debrid service). Shows no dialog. If counting fails, every source
+        counts."""
+        sources = list(sources)
+        try:
+            passing = list(self.source_sorter.filter_sources(sources))
+            if g.get_bool_setting("general.removeduplicates", True):
+                passing = SourceSorter._deduplicate_sources(passing)
+            return len(passing)
+        except Exception as e:
+            if not self._passing_count_error_logged:
+                self._passing_count_error_logged = True
+                g.log(f"Passing-source count failed ({e!r}), using the unfiltered count", "warning")
+            return len(sources)
+
+    def _get_passing_cached_count(self):
+        """Verified cached torrent sources that pass the user's filters (see _get_cached_source_count)."""
+        sources = list(self.sources_information.get('torrentCacheSources', {}).values())
+        return self._count_passing([source for source in sources if not source.get('_cache_unverified')])
+
+    def _reasons_not_all_asked(self):
+        """Why a full scrape could still find more than this normal scrape did. Empty: every enabled provider of every
+        enabled tier was asked and finished in time, so a full scrape would only repeat it.
+        A provider that failed is not a reason (a full scrape asks it the same way), nor are blacklisted providers,
+        disabled tiers or anime tiers for other content, which a full scrape skips too."""
+        checks = (
+            ("tiers not all asked", not self._tiers_all_asked),
+            ("the scrape window did not wait for every provider", not self._keepalive_exited),
+            ("timed out", self._keepalive_timed_out),
+            ("pre-terminated", self._preterm_fired),
+            ("a tier left providers behind", self._stragglers_left_behind),
+            ("auto-disabled providers skipped", self._perf_skipped_any),
+            ("a cache check was cut short", self._cache_check_cut),
+        )
+        return [reason for reason, hit in checks if hit]
 
     def _tiered_torrent_orchestrator(self):
         """
@@ -807,6 +853,7 @@ class Sources:
             tier_groups.setdefault(tier, []).append(provider)
 
         if perf_skipped:
+            self._perf_skipped_any = True
             g.log(
                 f"Provider Performance: Skipping {len(perf_skipped)} auto-disabled providers: "
                 f"{perf_skipped}",
@@ -848,6 +895,8 @@ class Sources:
 
         sorted_tiers = sorted(tier_groups.keys())
         total_tiers = len(sorted_tiers)
+        if not sorted_tiers:
+            self._tiers_all_asked = True
 
         g.log(
             f"Tiered scraping: {total_tiers} tiers with {len(self.torrent_providers)} total providers "
@@ -1111,6 +1160,7 @@ class Sources:
                     _cc_thread.start()
                     _completed = _cc_done.wait(timeout=remaining_budget)
                     if not _completed:
+                        self._cache_check_cut = True
                         g.log(
                             f"All-tier sweep: Tier {tier_num} cache check timed out after "
                             f"{remaining_budget:.1f}s — using partial results",
@@ -1124,6 +1174,10 @@ class Sources:
                     "debug",
                 )
 
+            # The last tier is done. Set this before its sentinel goes: the keep-alive loop may finalise right after.
+            if idx == len(sorted_tiers) - 1:
+                self._tiers_all_asked = True
+
             # Remove current tier's sentinel — cache check done
             try:
                 self.sources_information['statistics']['remainingProviders'].remove(cache_check_sentinel)
@@ -1132,18 +1186,20 @@ class Sources:
 
             # ── Phase 3: Check threshold ──
             cached_count = self._get_cached_source_count()
+            passing_count = self._get_passing_cached_count()
             g.log(
-                f"Tiered scraping: Tier {tier_num} complete — {cached_count} cached sources total",
+                f"Tiered scraping: Tier {tier_num} complete — {cached_count} cached sources total, "
+                f"{passing_count} pass your filters",
                 "info",
             )
 
             remaining_tiers = [t for t in sorted_tiers if t > tier_num]
-            if tier_min_cached > 0 and cached_count >= tier_min_cached and remaining_tiers:
+            if tier_min_cached > 0 and passing_count >= tier_min_cached and remaining_tiers:
                 skipped_providers = []
                 for t in remaining_tiers:
                     skipped_providers.extend([p[1].upper() for p in tier_groups[t]])
                 g.log(
-                    f"Tiered scraping: {cached_count} cached sources >= {tier_min_cached} threshold, "
+                    f"Tiered scraping: {passing_count} cached sources passing your filters >= {tier_min_cached} threshold, "
                     f"skipping Tiers {remaining_tiers} ({len(skipped_providers)} providers: {skipped_providers})",
                     "info",
                 )
@@ -1249,6 +1305,7 @@ class Sources:
                 # The source list the user is looking at must stay up: no cache assist, no cancelled playback
                 g.log("Full scrape: no playable source found", "info")
                 return uncached, [], self.item_information
+            self.passing_count = 0
             if self._fallback_applies(0):
                 # Cache assist and the cancelled playback wait for the full scrape (_finish_without_playable)
                 g.log("Full scrape fallback: no playable source found, a full scrape runs before giving up", "info")
@@ -1265,8 +1322,12 @@ class Sources:
             + self.sources_information['directSources']
         )
 
-        if self._fallback_applies(len(sources_list)):
-            g.log(f"Full scrape fallback: only {len(sources_list)} playable sources found", "info")
+        self.passing_count = self._count_passing(sources_list)
+        if self._fallback_applies(self.passing_count):
+            g.log(
+                f"Full scrape fallback: only {self.passing_count} of {len(sources_list)} playable sources pass your filters",
+                "info",
+            )
 
         # Re-stamp "(Local Cache)" on any source whose hash was in Tier 0.
         # store_torrent() may have overwritten the Tier 0 entry with a live
@@ -1291,7 +1352,7 @@ class Sources:
         return uncached, sources_list, self.item_information
 
     def _fallback_applies(self, found):
-        """True (and fallback_wanted set) when this normal scrape ended with fewer playable sources than the
+        """True (and fallback_wanted set) when this normal scrape ended with fewer sources passing the user's filters than the
         scraping.fullScrapeFallbackMin setting (default FULL_SCRAPE_FALLBACK_MIN_SOURCES) and a full scrape should follow.
         Not after a cancel or an abort. A scrape that pre-termination ended early counts like any other: what matters is
         how many playable sources it found."""
@@ -1299,6 +1360,15 @@ class Sources:
             return False
         if found >= g.get_int_setting('scraping.fullScrapeFallbackMin', FULL_SCRAPE_FALLBACK_MIN_SOURCES):
             return False
+        reasons = self._reasons_not_all_asked()
+        if not reasons:
+            g.log(
+                f"Full scrape fallback: not run - every enabled provider of every enabled tier was already asked "
+                f"({found} sources pass your filters)",
+                "info",
+            )
+            return False
+        g.log(f"Full scrape fallback: needed ({', '.join(reasons)})", "info")
         self.fallback_wanted = True
         return True
 

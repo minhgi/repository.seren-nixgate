@@ -3747,8 +3747,8 @@ msgid "Tier Skip Threshold"
 msgstr "Tier Skip Threshold"
 
 msgctxt "#30670"
-msgid "Minimum cached sources needed before skipping remaining scraper tiers. Lower = faster (fewer choices), higher = more thorough. Set to 0 to always run all tiers."
-msgstr "Minimum cached sources needed before skipping remaining scraper tiers. Lower = faster (fewer choices), higher = more thorough. Set to 0 to always run all tiers."
+msgid "Minimum cached sources that pass your filters needed before skipping remaining scraper tiers. Lower = faster (fewer choices), higher = more thorough. Set to 0 to always run all tiers."
+msgstr "Minimum cached sources that pass your filters needed before skipping remaining scraper tiers. Lower = faster (fewer choices), higher = more thorough. Set to 0 to always run all tiers."
 
 msgctxt "#30671"
 msgid "Smart Auto-Delete"
@@ -8116,8 +8116,8 @@ msgid "Full Scrape When Fewer Than (Sources)"
 msgstr "Full Scrape When Fewer Than (Sources)"
 
 msgctxt "#31774"
-msgid "How many playable sources a normal scrape has to find to count as enough. When it finds fewer than this, the full scrape switch that is on above runs a full scrape. Default 10. Only used while one of the two switches above is on."
-msgstr "How many playable sources a normal scrape has to find to count as enough. When it finds fewer than this, the full scrape switch that is on above runs a full scrape. Default 10. Only used while one of the two switches above is on."
+msgid "How many sources that pass your filters a normal scrape has to find to count as enough. When it finds fewer than this, the full scrape switch that is on above runs a full scrape, unless the normal scrape already asked every provider. Default 10. Only used while one of the two switches above is on."
+msgstr "How many sources that pass your filters a normal scrape has to find to count as enough. When it finds fewer than this, the full scrape switch that is on above runs a full scrape, unless the normal scrape already asked every provider. Default 10. Only used while one of the two switches above is on."
 
 msgctxt "#31775"
 msgid "WeTrakr watchlist and collection"
@@ -8282,3 +8282,20 @@ msgstr ""
 msgctxt "#31826"
 msgid "When no release from your last episode is available (first episode, new season), a season pack is preferred over single-episode releases of the same quality, so the following episodes play from the same torrent. Your quality, source type and release group order still come first; seeders and size come after. Needs Keep the Same Release for Next Episodes."
 msgstr ""
+
+msgctxt "#31827"
+msgid "Reset Scraper Health"
+msgstr ""
+
+msgctxt "#31828"
+msgid "Clears the failure count and any temporary block that the anime torrent scrapers (nekobt, Nyaa, SubsPlease, TsukiHime) set on themselves after repeated connection errors. Use it once a site works again."
+msgstr ""
+
+msgctxt "#31829"
+msgid "Scraper health reset: {} scrapers"
+msgstr ""
+
+msgctxt "#31830"
+msgid "Scraper health reset failed: a4kScrapers is not installed"
+msgstr ""
+

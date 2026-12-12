@@ -1,3 +1,7 @@
+[B]3.9.326[/B]
+[FIX] Tiered scraping: the Tier Skip Threshold now counts only sources that pass your filters, so results your filters remove (4K with a 1080p limit, for example) no longer stop the scrape early. The automatic full scrape counts the same way, and does not run when the normal scrape already asked every provider.
+[NEW] Preemptive termination: the default source limit is now 10 (was 5). A limit you set yourself is kept.
+
 [B]3.9.324[/B]
 [FIX] Episode sources: a result that was labelled as a pack but names one episode is now shown with the size its provider reported, not that size divided by the episode count (it showed about 1/15 of the real size, which size filters could hide).
 
