@@ -3776,6 +3776,8 @@ class TorrentCacheCheck:
                 return
 
             # ── Layer 2: ExternalCache (Torrentio + AIOStreams + direct) ───────
+            oracle_complete = False
+            answered = set()
             cached_hashes = set()
             if g.get_bool_setting('alldebrid.externalcache'):
                 # Use tvshow.imdb_id (parent show) for Stremio cache APIs.
@@ -3795,6 +3797,7 @@ class TorrentCacheCheck:
                     ext_cached, success = external_cache.check_ad_external(
                         imdb, season, episode
                     )
+                    oracle_complete = success is not False and not getattr(ext_cached, 'unanswered', False)
                     if success:
                         for i in unchecked:
                             if i['hash'].lower() in ext_cached:
@@ -3839,6 +3842,7 @@ class TorrentCacheCheck:
                     hash_to_torrent = {t['hash'].lower(): t for t in batch}
 
                     results = ad.upload_magnet_batch(magnet_list)
+                    answered.update(r.get('hash', '').lower() for r in results)
                     total_uploaded += len(results)
 
                     ready_ids   = []
@@ -3914,7 +3918,10 @@ class TorrentCacheCheck:
 
             # Write ALL unchecked results — cached and not-cached.
             # Not-cached entries use a shorter 4h TTL (see DebridCache.set_many).
-            self._write_cache_results(unchecked, cached_hashes, 'ad')
+            self._write_cache_results(
+                [t for t in unchecked if oracle_complete or t['hash'].lower() in answered or t['hash'].lower() in cached_hashes],
+                cached_hashes, 'ad'
+            )
 
         except Exception:
             g.log_stacktrace()
@@ -3963,8 +3970,11 @@ class TorrentCacheCheck:
             # (instantAvailability) only runs when ExternalCache disabled or all
             # its checkers threw exceptions. ext_cache_zero_clean signals the
             # legacy "Option A" branch: ExternalCache ran but returned 0 hashes.
+            ext_complete = False
+            replied = set()
             ext_cache_done = False
             ext_cache_zero_clean = False
+            replied |= confirmed_cached
             if g.get_bool_setting('rd.externalcache'):
                 # Use tvshow.imdb_id (parent show) for Stremio cache APIs.
                 # For anime, IMDB creates separate per-season entries (e.g.
@@ -3983,6 +3993,8 @@ class TorrentCacheCheck:
                     ext_cached, success = external_cache.check_rd_external(
                         hash_list, imdb, season, episode
                     )
+                    replied |= set(ext_cached)
+                    ext_complete = success is not False and not getattr(ext_cached, 'unanswered', False)
                     if success is True:
                         _ext_hits = 0
                         for i in needs_check:
@@ -4024,6 +4036,7 @@ class TorrentCacheCheck:
             if not ext_cache_done:
                 hash_list = [i['hash'].lower() for i in needs_check]
                 rd_cached_set = self.rd_api.check_cache_batch(hash_list)
+                replied |= set(rd_cached_set)
                 for i in needs_check:
                     if i['hash'].lower() in rd_cached_set:
                         i['debrid_provider'] = 'real_debrid'
@@ -4046,6 +4059,7 @@ class TorrentCacheCheck:
                 _probe_candidates = [t for t in needs_check if t['hash'].lower() not in confirmed_cached]
                 _probe_candidates.sort(key=self._rd_storeall_sort_key, reverse=True)
                 _probe_cached, probe_uncached, probe_blocked = self._rd_probe_cache_check(_probe_candidates)
+                replied |= set(_probe_cached) | set(probe_uncached)
                 confirmed_cached |= _probe_cached
 
             # ── Layer 5: StoreAll (toggle-gated) + legacy Option A fallback ───
@@ -4126,8 +4140,8 @@ class TorrentCacheCheck:
             # StoreAll candidates were never checked: record nothing for them (neither True nor False), so the
             # next scrape treats them as unchecked again instead of reading them back from the DB as cached.
             self._write_cache_results(
-                [t for t in unchecked if t['hash'].lower() not in unverified_stored
-                 and t['hash'].lower() not in probe_blocked], confirmed_cached, 'rd'
+                [t for t in unchecked if t['hash'].lower() not in unverified_stored and t['hash'].lower() not in probe_blocked
+                 and (ext_complete or t['hash'].lower() in replied)], confirmed_cached, 'rd'
             )
         except Exception:
             g.log_stacktrace()
@@ -4190,6 +4204,9 @@ class TorrentCacheCheck:
                 return
             tb = torbox.TorBox()
             cached_hashes_list = tb.check_hash(hash_list)
+            if cached_hashes_list is None:
+                g.log("TorBox cache check failed - result not saved, will ask again next scrape", "warning")
+                return
             cached_hashes = set(h.lower() for h in cached_hashes_list)
             for i in unchecked:
                 if i['hash'].lower() in cached_hashes:
@@ -4252,6 +4269,8 @@ class TorrentCacheCheck:
             # (Torrentio removed S168a — DL cache detection never implemented.)
             # Results collected into confirmed_cached; no early return so the
             # probe step below can run on whatever Comet doesn't cover.
+            oracle_complete = False
+            answered = set()
             confirmed_cached = set()
             if g.get_bool_setting('debridlink.externalcache'):
                 # Use tvshow.imdb_id (parent show) for Stremio cache APIs.
@@ -4268,6 +4287,7 @@ class TorrentCacheCheck:
                     ext_cached, success = external_cache.check_dl_external(
                         hash_list, imdb, season, episode
                     )
+                    oracle_complete = success is not False and not getattr(ext_cached, 'unanswered', False)
                     if success and ext_cached:
                         for i in unchecked:
                             if i['hash'].lower() in ext_cached:
@@ -4336,6 +4356,7 @@ class TorrentCacheCheck:
                                 confirmed_cached.add(torrent['hash'].lower())
                                 total_probe_cached += 1
                         else:
+                            answered.add(torrent['hash'].lower())
                             probe_uncached_ids.append(torrent_id)
 
                     g.log(
@@ -4402,7 +4423,10 @@ class TorrentCacheCheck:
                     )
 
             # ── Final DB write — covers all unchecked hashes for this tier ────
-            self._write_cache_results(unchecked, confirmed_cached, 'dl')
+            self._write_cache_results(
+                [t for t in unchecked if oracle_complete or t['hash'].lower() in answered or t['hash'].lower() in confirmed_cached],
+                confirmed_cached, 'dl'
+            )
 
         except Exception:
             g.log_stacktrace()
@@ -4444,8 +4468,10 @@ class TorrentCacheCheck:
                     f"hashes confirmed cached",
                     "info",
                 )
-            else:
+            elif oc_cached is not None:
                 g.log("Offcloud cache check: 0 cached hashes returned", "info")
+            else:
+                g.log("Offcloud cache check failed - result not saved, will ask again next scrape", "warning")
 
             # ── Step 3: Store-All (optional) ─────────────────────────────────
             if g.get_bool_setting('offcloud.storeall'):
@@ -4471,7 +4497,8 @@ class TorrentCacheCheck:
                         )
 
             # ── Final DB write ────────────────────────────────────────────────
-            self._write_cache_results(unchecked, confirmed_cached, 'oc')
+            if oc_cached is not None:
+                self._write_cache_results(unchecked, confirmed_cached, 'oc')
 
         except Exception:
             g.log_stacktrace()

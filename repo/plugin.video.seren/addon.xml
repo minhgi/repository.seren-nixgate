@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.seren" version="3.9.328" name="Seren" provider-name="Nixgates">
+<addon id="plugin.video.seren" version="3.9.330" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -67,6 +67,12 @@
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
         <news>
+            Changelog 3.9.330
+[FIX] Real-Debrid, AllDebrid and Debrid-Link: when a cache lookup site does not reply, its missing answer is no longer saved as cached or not cached. The next scrape asks again. The source list looks as before.
+
+            Changelog 3.9.329
+[FIX] TorBox and Offcloud: a cache check that fails (rate limit, server error, no connection) is no longer saved as "not cached" for 4 hours. The next scrape asks again.
+
             Changelog 3.9.328
 [CHANGE] Full scrape fallback: providers that already answered the normal scrape are not asked again. Their results are kept and only the rest are asked, so the fallback finishes sooner.
 [CHANGE] Tier Skip Threshold now counts releases: one release cached on several debrid services counts once, so more scrapes go on to later tiers.

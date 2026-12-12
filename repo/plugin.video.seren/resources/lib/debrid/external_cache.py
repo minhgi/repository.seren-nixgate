@@ -101,6 +101,12 @@ _BROWSER_UAS = [
 _session = None
 
 
+class _Hashes(set):
+    """Cached hashes from the lookup sites; unanswered is True when a site gave no reply."""
+
+    unanswered = False
+
+
 def _get_session():
     global _session
     if _session is None:
@@ -255,6 +261,7 @@ def torrentio_check_cache(imdb, season, episode, service="rd", debrid_key=None):
             )
         except Exception as e:
             g.log(f"ExternalCache: Torrentio check failed ({label}): {e}", "warning")
+            return None
         return hashes
 
     debrid_param = _get_torrentio_debrid_param(service, debrid_key)
@@ -275,7 +282,10 @@ def torrentio_check_cache(imdb, season, episode, service="rd", debrid_key=None):
             "debug",
         )
         fallback_hashes = _fetch(_TIO_FALLBACK_PARAM, "hardcoded RD fallback")
-        cached_hashes = cached_hashes | fallback_hashes
+        if cached_hashes is None:
+            cached_hashes = fallback_hashes
+        elif fallback_hashes is not None:
+            cached_hashes = cached_hashes | fallback_hashes
 
     return cached_hashes
 
@@ -558,7 +568,7 @@ def aio_check_cache(imdb, season, episode, service="ad", api_key=None):
             continue
 
     g.log("ExternalCache: AIOStreams — all instances failed", "warning")
-    return hashes
+    return None
 
 
 # =========================================================================== #
@@ -753,7 +763,7 @@ def mediafusion_check_cache(imdb, season, episode):
                 "reconfigure at mediafusion.elfhosted.com",
                 "warning",
             )
-            return hashes  # empty set
+            return None
         hashes = _extract_hashes_from_streams(streams)
         g.log(
             f"ExternalCache: MediaFusion direct returned {len(hashes)} hashes",
@@ -761,6 +771,7 @@ def mediafusion_check_cache(imdb, season, episode):
         )
     except Exception as e:
         g.log(f"ExternalCache: MediaFusion direct check failed: {e}", "warning")
+        return None
     return hashes
 
 
@@ -794,6 +805,7 @@ def stremthru_torz_check_cache(imdb, season, episode, api_key=None):
         )
     except Exception as e:
         g.log(f"ExternalCache: StremThru Torz direct check failed: {e}", "warning")
+        return None
     return hashes
 
 
@@ -844,6 +856,7 @@ def meteor_check_cache(imdb, season, episode, api_key=None, service="ad"):
         )
     except Exception as e:
         g.log(f"ExternalCache: Meteor direct check failed: {e}", "warning")
+        return None
     return hashes
 
 
@@ -873,6 +886,7 @@ def comet_check_cache(imdb, season, episode, api_key=None, service="ad"):
             path = f"stream/series/{imdb}:{season}:{episode}.json"
         else:
             path = f"stream/movie/{imdb}.json"
+        answered = False
         for base in _COMET_BASES:
             try:
                 url = f"{base}/{config}/{path}"
@@ -893,6 +907,7 @@ def comet_check_cache(imdb, season, episode, api_key=None, service="ad"):
                     f"(key={'user' if api_key else 'demo'})",
                     "info",
                 )
+                answered = True
                 break   # stop at first instance that gives a clean response
             except Exception as e:
                 g.log(
@@ -901,8 +916,11 @@ def comet_check_cache(imdb, season, episode, api_key=None, service="ad"):
                     "warning",
                 )
                 continue
+        if not answered:
+            return None
     except Exception as e:
         g.log(f"ExternalCache: Comet direct check failed: {e}", "warning")
+        return None
     return hashes
 
 
@@ -937,7 +955,7 @@ def check_rd_external(hash_list, imdb, season, episode):
     :param episode: episode number or None
     :return: set of cached hashes, success indicator
     """
-    all_cached = set()
+    all_cached = _Hashes()
     checks_ran = 0     # number of checkers that completed without exception
 
     rd_token = g.get_setting("rd.auth")
@@ -961,9 +979,14 @@ def check_rd_external(hash_list, imdb, season, episode):
                     if result is not None:
                         all_cached.update(result)
                         checks_ran += 1
+                    else:
+                        all_cached.unanswered = True
+                        checks_ran += 1
                 except Exception as e:
+                    all_cached.unanswered = True
                     g.log(f"ExternalCache RD: {name} thread error: {e}", "warning")
         except Exception as e:
+            all_cached.unanswered = True
             g.log(
                 f"ExternalCache RD: as_completed timeout — collecting partial results "
                 f"({len(all_cached)} hashes so far): {e}",
@@ -976,7 +999,11 @@ def check_rd_external(hash_list, imdb, season, episode):
                         if result is not None:
                             all_cached.update(result)
                             checks_ran += 1
+                        else:
+                            all_cached.unanswered = True
+                            checks_ran += 1
                     except Exception as fe:
+                        all_cached.unanswered = True
                         g.log(f"ExternalCache RD: {name} partial result error: {fe}", "warning")
 
     mf_label = "+MF" if use_mf else ""
@@ -1028,7 +1055,7 @@ def check_ad_external(imdb, season, episode):
     :param episode: episode number or None
     :return: set of cached hashes, success indicator
     """
-    all_cached = set()
+    all_cached = _Hashes()
     checks_ran = 0
 
     ad_key = g.get_setting("alldebrid.apikey")
@@ -1059,9 +1086,14 @@ def check_ad_external(imdb, season, episode):
                 if result is not None:
                     all_cached.update(result)
                     checks_ran += 1
+                else:
+                    all_cached.unanswered = True
+                    checks_ran += 1
             except Exception as e:
+                all_cached.unanswered = True
                 g.log(f"ExternalCache AD: {name} thread error: {e}", "warning")
     except Exception as e:
+        all_cached.unanswered = True
         g.log(
             f"ExternalCache AD: as_completed timeout — collecting partial results "
             f"({len(all_cached)} hashes so far): {e}",
@@ -1074,7 +1106,11 @@ def check_ad_external(imdb, season, episode):
                     if result is not None:
                         all_cached.update(result)
                         checks_ran += 1
+                    else:
+                        all_cached.unanswered = True
+                        checks_ran += 1
                 except Exception as fe:
+                    all_cached.unanswered = True
                     g.log(f"ExternalCache AD: {name} partial result error: {fe}", "warning")
 
     executor.shutdown(wait=False)
@@ -1129,7 +1165,7 @@ def check_dl_external(hash_list, imdb, season, episode):
         g.log("ExternalCache DL: no DL token — skipping Comet check", "debug")
         return set(), False
 
-    all_cached = set()
+    all_cached = _Hashes()
     checks_ran = 0
     use_mf = bool(_get_mf_token() and g.get_setting("mf.service") == "0")
 
@@ -1152,9 +1188,14 @@ def check_dl_external(hash_list, imdb, season, episode):
                 if result is not None:
                     all_cached.update(result)
                     checks_ran += 1
+                else:
+                    all_cached.unanswered = True
+                    checks_ran += 1
             except Exception as e:
+                all_cached.unanswered = True
                 g.log(f"ExternalCache DL: {name} thread error: {e}", "warning")
     except Exception as e:
+        all_cached.unanswered = True
         g.log(
             f"ExternalCache DL: as_completed timeout — collecting partial results "
             f"({len(all_cached)} hashes so far): {e}",
@@ -1167,7 +1208,11 @@ def check_dl_external(hash_list, imdb, season, episode):
                     if result is not None:
                         all_cached.update(result)
                         checks_ran += 1
+                    else:
+                        all_cached.unanswered = True
+                        checks_ran += 1
                 except Exception as fe:
+                    all_cached.unanswered = True
                     g.log(f"ExternalCache DL: {name} partial result error: {fe}", "warning")
 
     executor.shutdown(wait=False)

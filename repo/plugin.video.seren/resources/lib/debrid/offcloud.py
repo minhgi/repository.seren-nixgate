@@ -254,9 +254,10 @@ class OffCloud:
         if not hash_list:
             return set()
         result = self._post_json("cache", data={"hashes": [h.lower() for h in hash_list]})
-        if not isinstance(result, dict):
+        if not isinstance(result, dict) or "cachedItems" not in result:
+            # Failed call: unknown, not "nothing cached".
             g.log(f"Offcloud cache check: unexpected response type {type(result)}", "warning")
-            return set()
+            return None
         cached = result.get("cachedItems") or []
         return {h.lower() for h in cached if isinstance(h, str)}
 

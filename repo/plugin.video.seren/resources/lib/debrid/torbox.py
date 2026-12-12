@@ -389,8 +389,9 @@ class TorBox:
             json_data={"hashes": hash_list},
             format="list",
         )
-        if not result or not isinstance(result, list):
-            return []
+        if not isinstance(result, list):
+            # Failed call (rate limit, HTTP error, no connection): unknown, not "nothing cached".
+            return None
         # Response is list of dicts with 'hash' key: [{"hash": "abc..."}, ...]
         return [i["hash"] for i in result if isinstance(i, dict) and "hash" in i]
 
