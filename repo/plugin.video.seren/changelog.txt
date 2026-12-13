@@ -1,3 +1,9 @@
+[B]3.9.332[/B]
+[CHANGE] Scraper tiers: Kickass moves up to Tier 6 and Kickass2 moves down to Tier 7. In a 12-title test Kickass was faster (about 1.5 s against 2.4 s) and returned more results (541 against 224).
+
+[B]3.9.331[/B]
+[CHANGE] Tier 7: TorrentDownload and TorrentProject2 removed. torrentdownload.info now answers searches with a Cloudflare check (HTTP 403), and TorrentProject2's sites redirect to unrelated pages or do not answer, so both returned nothing. Tier 7 is now Kickass, MagnetDL and ShowRSS. a4kScrapers 2.99.188 removes both scrapers from the pack.
+
 [B]3.9.330[/B]
 [FIX] Real-Debrid, AllDebrid and Debrid-Link: when a cache lookup site does not reply, its missing answer is no longer saved as cached or not cached. The next scrape asks again. The source list looks as before.
 

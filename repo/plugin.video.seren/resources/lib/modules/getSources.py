@@ -90,11 +90,10 @@ SCRAPER_TIERS = {
     # Tier 5 — Keyword Scrapers (title-based text search, broader coverage)
     'bitsearch': 5, 'knaben': 5, 'torrentscsv': 5,
     # Tier 6 — Reliable public trackers
-    'eztv': 6, 'kickass2': 6, 'piratebay': 6, 'yts': 6,
+    'eztv': 6, 'kickass': 6, 'piratebay': 6, 'yts': 6,
     'torlock': 6, 'torrentfunk': 6, 'therarbg': 6,
     # Tier 7 — Slow or unreliable
-    'kickass': 7, 'magnetdl': 7, 'showrss': 7,
-    'torrentdownload': 7, 'torrentproject2': 7,
+    'kickass2': 7, 'magnetdl': 7, 'showrss': 7,
 }
 
 # Scrapers to skip entirely — these providers are ignored even if installed in the package

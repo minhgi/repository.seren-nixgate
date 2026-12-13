@@ -4251,8 +4251,8 @@ msgid "Tier 6 — Public Trackers"
 msgstr "Tier 6 — Public Trackers"
 
 msgctxt "#30810"
-msgid "Reliable public torrent trackers. Providers: EZTV, Kickass2, PirateBay, YTS, TorrentFunk, TheRARBG, Torlock."
-msgstr "Reliable public torrent trackers. Providers: EZTV, Kickass2, PirateBay, YTS, TorrentFunk, TheRARBG, Torlock."
+msgid "Reliable public torrent trackers. Providers: EZTV, Kickass, PirateBay, YTS, TorrentFunk, TheRARBG, Torlock."
+msgstr "Reliable public torrent trackers. Providers: EZTV, Kickass, PirateBay, YTS, TorrentFunk, TheRARBG, Torlock."
 
 msgctxt "#30811"
 msgid "Easynews"
@@ -4616,8 +4616,8 @@ msgid "Tier 7 — Slow / Unreliable"
 msgstr "Tier 7 — Slow / Unreliable"
 
 msgctxt "#30932"
-msgid "Scrapers with frequent downtime or slow response times. Providers: Kickass, MagnetDL, ShowRSS, TorrentDownload, TorrentProject2."
-msgstr "Scrapers with frequent downtime or slow response times. Providers: Kickass, MagnetDL, ShowRSS, TorrentDownload, TorrentProject2."
+msgid "Scrapers with frequent downtime or slow response times. Providers: Kickass2, MagnetDL, ShowRSS."
+msgstr "Scrapers with frequent downtime or slow response times. Providers: Kickass2, MagnetDL, ShowRSS."
 
 msgctxt "#30933"
 msgid "Enable Offcloud"
