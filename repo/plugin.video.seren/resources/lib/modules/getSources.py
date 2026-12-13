@@ -65,7 +65,7 @@ _CACHE_CHECK_GRACE_SECONDS = 20
 _ORCHESTRATOR_SENTINEL = "TORRENT_ORCHESTRATOR"
 _REUSE_SENTINEL = "REUSED CACHE CHECK"
 # Seconds a tier waits for its last few providers once the rest are done (setting scraping.stragglerGrace, 0 = off)
-STRAGGLER_GRACE_SECONDS = 5
+STRAGGLER_GRACE_SECONDS = 8
 # Full Scrape (Max Timeout) button in source select: the scrape may take as long as the Timeout setting allows at
 # most (that slider's maximum is 180), so slow providers are really waited for. The plain Full Scrape button
 # keeps the user's own Timeout setting.

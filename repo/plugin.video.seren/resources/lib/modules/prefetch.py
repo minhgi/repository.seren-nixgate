@@ -15,9 +15,17 @@ import json
 import time
 
 import xbmc
+import xbmcgui
 
 from resources.lib.common import tools
+from resources.lib.modules import bridgeHold
 from resources.lib.modules.globals import g
+
+# A video is being scraped or started while one of these holds is live (modules/bridgeHold.py).
+_START_HOLDS = ("Seren.Start", "Seren.PreScrape", "TMDbHelper.Start")
+# The stale refresh waits for those holds this long at most (seconds), looking every STALE_WAIT_STEP.
+STALE_WAIT_MAX = 300
+STALE_WAIT_STEP = 5
 
 PREFETCH_SETTING = "scraping.prefetchNextUp"
 PLAYBACK_SETTING = "scraping.prefetchWhilePlaying"
@@ -26,7 +34,7 @@ INFO_DELAY = "00:02"
 PREFETCH_CANDIDATES = 3
 # A show that was queued is left alone for this long, whether or not the scrape found anything.
 PREFETCH_GUARD_SECONDS = 6 * 3600
-# AlarmClock delays (mm:ss). Idle: short, the scrape re-checks "is a video playing / are results stored" itself when it
+# AlarmClock delays (mm:ss). Idle: short, the scrape re-checks "is Kodi busy / are results stored" itself when it
 # starts. Watching: the player queues this a minute into the episode; the stale refresh runs at 01:30 after play start.
 PREFETCH_DELAY = "00:30"
 PLAYBACK_DELAY = "01:10"
@@ -41,15 +49,80 @@ _DROPPED_KEY = "prefetch.mdblistDropped"
 _SCAN_KEY = "prefetch.serviceScan"
 
 
-def skip_reason(reason, playing, has_rows):
-    """Decision made when a queued prefetch scrape starts: None = go ahead, else why it is skipped.
-    reason 'prefetch' (idle) and 'prefetch_info' (info dialog) must not run while a video plays; 'prefetch_next'
-    (queued by the player) is meant to."""
-    if reason in ("prefetch", "prefetch_info") and playing:
-        return "playing"
-    if has_rows:
-        return "stored"
-    return None
+def start_hold():
+    """Name of a live "a video is being scraped / started" hold (modules/bridgeHold.py), or "". Only the start holds:
+    bridgeHold.hold_reason() also counts buffering, the minute after a video and other background searches."""
+    try:
+        now = time.time()
+        window = xbmcgui.Window(10000)
+        for name in _START_HOLDS:
+            value = window.getProperty(bridgeHold._PREFIX + name)
+            if not value:
+                continue
+            try:
+                expiry = float(value.partition("|")[0])
+            except ValueError:
+                continue
+            if now < expiry <= now + bridgeHold._FAR:
+                return name
+    except Exception:
+        return ""
+    return ""
+
+
+def busy_reason():
+    """Why an idle or info-page prefetch must not run now, or "". isPlaying() is already True while a stream is still
+    opening, when isPlayingVideo() is not yet."""
+    try:
+        player = xbmc.Player()
+        if player.isPlaying() and not player.isPlayingAudio():
+            return "a video is opening or playing"
+        if xbmc.getCondVisibility("Player.Caching"):
+            return "a video is buffering"
+    except Exception:
+        return ""
+    hold = start_hold()
+    return f"hold {hold}" if hold else ""
+
+
+def ready_to_scrape(reason, item_information):
+    """Asked when a queued background scrape starts; False = do not run it. 'prefetch' (idle) and 'prefetch_info' are
+    skipped while Kodi is busy; 'prefetch_next' (queued by the player) runs during playback. Any other reason is the
+    stale refresh: it waits while a video is being scraped or started."""
+    trakt_id = item_information.get("trakt_id")
+
+    if reason in ("prefetch", "prefetch_next", "prefetch_info"):
+        if reason != "prefetch_next":
+            busy = busy_reason()
+            if busy:
+                g.log(f"Prefetch: Kodi is busy ({busy}) - skipped, the next cycle tries again", "info")
+                g.clear_runtime_setting(f"prefetch.{trakt_id}")
+                return False
+
+        from resources.lib.database.torrentCache import TorrentCache
+
+        if TorrentCache().get_torrents(item_information):
+            g.log("Prefetch: results are stored now - skipped", "info")
+            return False
+        return True
+
+    waited = 0
+    monitor = xbmc.Monitor()
+    hold = start_hold()
+    while hold and waited < STALE_WAIT_MAX:
+        if not waited:
+            g.log(f"Stale refresh: waiting, {hold} is active (a video is being scraped or started)", "info")
+        if monitor.waitForAbort(STALE_WAIT_STEP):
+            return False
+        waited += STALE_WAIT_STEP
+        hold = start_hold()
+    if hold:
+        g.log(f"Stale refresh: still busy after {waited}s - skipped, the next play queues it again", "warning")
+        g.clear_runtime_setting(f"torrent_refresh.{trakt_id}")
+        return False
+    if waited:
+        g.log(f"Stale refresh: waited {waited}s", "info")
+    return True
 
 
 def _guarded(trakt_id, now):
@@ -189,8 +262,10 @@ def prefetch_next_up():
     results. Returns the queued episode's Trakt id or None."""
     if not g.get_bool_setting(PREFETCH_SETTING, True) or not g.get_bool_setting("general.torrentCache"):
         return None
-    if xbmc.Player().isPlayingVideo():
+    busy = busy_reason()
+    if busy:
         # Playing already covers its own next episode (prefetch_following_episode / pre-scrape); keep the connection for the stream.
+        g.log(f"Prefetch: Kodi is busy ({busy}) - nothing queued", "debug")
         return None
 
     from resources.lib.database.torrentCache import TorrentCache
@@ -241,7 +316,9 @@ def prefetch_from_info(tmdb_id, mediatype):
     show with no next-up episode, results already stored, or a recent guard)."""
     if not g.get_bool_setting("general.torrentCache"):
         return None
-    if xbmc.Player().isPlayingVideo():
+    busy = busy_reason()
+    if busy:
+        g.log(f"Prefetch from info: Kodi is busy ({busy}) - nothing queued", "debug")
         return None
     if not tmdb_id:
         return None

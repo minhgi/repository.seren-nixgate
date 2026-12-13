@@ -3,6 +3,7 @@ import xbmcgui
 from resources.lib.database.skinManager import SkinManager
 from resources.lib.gui.windows.manual_caching import ManualCacheWindow
 from resources.lib.gui.windows.source_window import SourceWindow
+from resources.lib.modules import bridgeHold
 from resources.lib.modules.download_manager import create_task as download_file
 from resources.lib.modules.exceptions import InvalidSourceType
 from resources.lib.modules.exceptions import NoFilesSelected
@@ -40,6 +41,8 @@ class SourceSelect(SourceWindow):
         return self.stream_link
 
     def handle_action(self, action_id, control_id=None):
+        # Background searches wait while the list is in use (modules/bridgeHold.py)
+        bridgeHold.set_hold("Seren.Start", bridgeHold.START)
         self.position = self.display_list.getSelectedPosition()
 
         if action_id == 117:
@@ -171,9 +174,11 @@ class SourceSelect(SourceWindow):
             g.notification(g.ADDON_NAME, g.get_language_string(31765), time=4000)
             return
         try:
+            bridgeHold.set_hold("Seren.Start", bridgeHold.START)
             result = SourcesHelper().get_sources(
                 action_args, overwrite_cache=True, full_scrape="max" if max_timeout else True
             )
+            bridgeHold.set_hold("Seren.Start", bridgeHold.START)
         except Exception:
             g.log_stacktrace()
             g.notification(g.ADDON_NAME, g.get_language_string(31765), time=4000)

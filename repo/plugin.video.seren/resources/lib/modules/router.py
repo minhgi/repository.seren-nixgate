@@ -612,6 +612,8 @@ def dispatch(params):
                 xbmc.sleep(750)
                 if background:
                     background.set_text("")
+                # The scrape may have used up the hold: the list gets a fresh one (background searches wait on it)
+                bridgeHold.set_hold("Seren.Start", bridgeHold.START)
                 stream_link = sourceSelect.source_select(uncached, sources, ii)
                 if sourceSelect.last_refresh:
                     # A Full Scrape ran inside the window: later re-opens must list its results
@@ -980,18 +982,10 @@ def dispatch(params):
             # scrape can be minutes old), no pop-ups
             reason = params.get("reason")
             label = "Prefetch" if reason in ("prefetch", "prefetch_next", "prefetch_info") else "Stale refresh"
-            if label == "Prefetch":
-                from resources.lib.database.torrentCache import TorrentCache
-                from resources.lib.modules.prefetch import skip_reason
+            from resources.lib.modules.prefetch import ready_to_scrape
 
-                why = skip_reason(reason, xbmc.Player().isPlayingVideo(), bool(TorrentCache().get_torrents(item_information)))
-                if why == "playing":
-                    g.log("Prefetch: a video is playing now - skipped, the next cycle tries again", "info")
-                    g.clear_runtime_setting(f"prefetch.{item_information.get('trakt_id')}")
-                    return
-                if why == "stored":
-                    g.log("Prefetch: results are stored now - skipped", "info")
-                    return
+            if not ready_to_scrape(reason, item_information):
+                return
             g.log(f"{label}: re-scraping trakt id {item_information.get('trakt_id')}", "info")
             refresher = Sources(item_information, background_refresh=True, quiet=label == "Prefetch")
             from resources.lib.modules import bridgeHold
