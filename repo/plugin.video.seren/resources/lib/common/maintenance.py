@@ -54,6 +54,13 @@ def refresh_apis():
     TraktAPI().try_refresh_token()
     real_debrid.RealDebrid().try_refresh_token()
     TVDBAPI().try_refresh_token()
+    if g.wetrakr_active():
+        try:
+            from resources.lib.indexers.wetrakr import WeTrakrAPI
+
+            WeTrakrAPI().renew_early()
+        except Exception as e:
+            g.log(f"WeTrakr renewal failed - {type(e).__name__}", "warning")
 
 
 def wipe_install():

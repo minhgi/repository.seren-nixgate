@@ -280,6 +280,9 @@ class Sources:
         self.background_refresh = background_refresh
         # quiet: no pop-ups from a background refresh nobody asked for (the next-up prefetch repeats every cycle)
         self.quiet = quiet
+        # Orion (its own pop-ups, its daily quota) is asked when a video is searched for or started and by the
+        # pre-scrape of the next one, never by a background refresh (prefetch or after-play stale refresh)
+        self.skip_orion = bool(background_refresh)
         self.canceled = False
         # Optional callable: True ends the keep-alive wait, for a background scrape that is no longer wanted
         self._stop_check = stop_check
@@ -2033,6 +2036,16 @@ class Sources:
         if not orion_master or not g.get_bool_setting("scraping.orion.hoster", True):
             hoster_providers = [p for p in hoster_providers if p[2] != "Orion"]
             direct_providers = [p for p in direct_providers if p[2] != "Orion"]
+
+        if self.skip_orion:
+            dropped = [p[1] for lst in (torrent_providers, hoster_providers, adaptive_providers, direct_providers)
+                       for p in lst if p[2] == "Orion"]
+            torrent_providers = [p for p in torrent_providers if p[2] != "Orion"]
+            hoster_providers = [p for p in hoster_providers if p[2] != "Orion"]
+            adaptive_providers = [p for p in adaptive_providers if p[2] != "Orion"]
+            direct_providers = [p for p in direct_providers if p[2] != "Orion"]
+            if dropped:
+                g.log(f"Orion not asked in a background search ({', '.join(sorted(dropped))})", "info")
 
         self.hoster_domains = resolver.Resolver.get_hoster_list()
         self.torrent_providers = torrent_providers

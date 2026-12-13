@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.332" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.335" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -205,6 +205,15 @@
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
         <news>
+            Changelog 3.9.335
+[CHANGE] WeTrakr: the sign-in now renews itself in the background before it expires, also without Account Manager, and takes over a newer sign-in of Account Manager or TMDb Helper instead of asking you to sign in again.
+
+Changelog 3.9.334
+[CHANGE] The background refresh after playback no longer asks Orion, the same as prefetch. Searching, starting a video and the pre-scrape of the next episode still ask Orion.
+
+            Changelog 3.9.333
+[CHANGE] Background prefetch no longer asks Orion, so it causes no unrequested Orion pop-ups or requests. Searches you start still ask Orion.
+
             Changelog 3.9.332
 [CHANGE] Scraper tiers: Kickass moves up to Tier 6 and Kickass2 moves down to Tier 7. In a 12-title test Kickass was faster (about 1.5 s against 2.4 s) and returned more results (541 against 224).
 

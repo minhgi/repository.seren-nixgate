@@ -1,3 +1,12 @@
+[B]3.9.335[/B]
+[CHANGE] WeTrakr: the sign-in now renews itself in the background before it expires, also without Account Manager, and takes over a newer sign-in of Account Manager or TMDb Helper instead of asking you to sign in again.
+
+[B]3.9.334[/B]
+[CHANGE] The background refresh after playback no longer asks Orion, the same as prefetch. Searching, starting a video and the pre-scrape of the next episode still ask Orion.
+
+[B]3.9.333[/B]
+[CHANGE] Background prefetch no longer asks Orion, so it causes no unrequested Orion pop-ups or requests. Searches you start still ask Orion.
+
 [B]3.9.332[/B]
 [CHANGE] Scraper tiers: Kickass moves up to Tier 6 and Kickass2 moves down to Tier 7. In a 12-title test Kickass was faster (about 1.5 s against 2.4 s) and returned more results (541 against 224).
 

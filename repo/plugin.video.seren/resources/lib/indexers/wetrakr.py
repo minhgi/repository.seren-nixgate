@@ -1,5 +1,7 @@
+import hashlib
 import threading
 import time
+import uuid
 from functools import cached_property
 
 import xbmc
@@ -22,6 +24,16 @@ BASE_URL = "https://api.wetrakr.com"
 API_VERSION = "1"
 REQUEST_TIMEOUT = 10  # seconds; scrobbles are posted from Kodi's player callback thread, so a dead connection must not hold it long
 REFRESH_MARGIN = 3600  # refresh the access token (valid 7 days) once less than an hour is left
+EARLY_RENEW_LEAD = 20 * 3600  # the background renewal: after Account Manager (2 days) and TMDb Helper (1 day)
+RENEW_GAP = 1800  # seconds between two background attempts
+RENEW_TRIED = "Seren.WeTrakr.RenewTried"  # runtime setting: when the last background attempt was made
+EARLY_REFUSED = "Seren.WeTrakr.EarlyRefused"  # runtime setting: fingerprint of a refresh token WeTrakr already refused
+SHARED_LOCK = "WeTrakr.Shared.RenewLock"  # Home window property shared with Account Manager and TMDb Helper
+SHARED_LOCK_STALE = 60
+AM_ID = "script.module.accountmgr"
+# other holders of a WeTrakr login made with this app key: name, add-on id, token / refresh / expiry settings, on-off setting
+AM_PEER = ("Account Manager", AM_ID, "wetrakr.token", "wetrakr.refresh", "wetrakr.expires", "wetrakr.enabled")
+SIBLING_PEER = ("TMDb Helper", "plugin.video.themoviedb.helper", "wetrakr_token", "wetrakr_refresh_token", "wetrakr_token_expires", None)
 LIST_PAGE_LIMIT = 5000  # rows per compact page (WeTrakr's maximum)
 LIST_MAX_PAGES = 40  # backstop for the cursor loop
 JOURNAL_PAGE_LIMIT = 1000  # entries per journal page (WeTrakr's maximum)
@@ -141,6 +153,114 @@ class WeTrakrAPI:
         g.clear_setting(AUTH_KEY)
         g.clear_setting(REFRESH_KEY)
         g.set_setting(EXPIRES_KEY, "0")
+
+    # endregion
+
+    # region sharing the login
+    @staticmethod
+    def _has_addon(addon_id):
+        return bool(xbmc.getCondVisibility(f"System.HasAddon({addon_id})"))
+
+    def _am_has_login(self):
+        """True when Account Manager is installed and signed in to WeTrakr: only then can this add-on and the other one share one login"""
+        if not self._has_addon(AM_ID):
+            return False
+        try:
+            return bool(xbmcaddon.Addon(AM_ID).getSetting(AM_PEER[2]))
+        except Exception:
+            return False
+
+    def _adopt_peer_login(self, siblings):
+        """Takes over a newer login of the same WeTrakr user from Account Manager (and, with siblings, from TMDb Helper): a different
+        refresh token, a later expiry and more than REFRESH_MARGIN left. The holder that renewed has retired this add-on's refresh
+        token, so this must come before sending it. True when a login was taken over."""
+        access, refresh, expires = self._stored_login()
+        uid = self._user_id(access)
+        if not uid:
+            return False
+        best = None
+        for name, addon_id, token_key, refresh_key, expires_key, enabled_key in [AM_PEER] + ([SIBLING_PEER] if siblings else []):
+            try:
+                if not self._has_addon(addon_id):
+                    continue
+                addon = xbmcaddon.Addon(addon_id)
+                if enabled_key and addon.getSetting(enabled_key) == "false":
+                    continue
+                p_access = (addon.getSetting(token_key) or "").strip()
+                p_refresh = (addon.getSetting(refresh_key) or "").strip()
+                p_expires = _to_int(addon.getSetting(expires_key))
+            except Exception as e:
+                g.log(f"WeTrakr: login of {name} not read - {type(e).__name__}", "debug")
+                continue
+            if not p_access or not p_refresh or p_refresh == refresh or self._user_id(p_access) != uid:
+                continue
+            if p_expires <= expires + 60 or p_expires - time.time() <= REFRESH_MARGIN:
+                continue
+            if best is None or p_expires > best[3]:
+                best = (name, p_access, p_refresh, p_expires)
+        if best is None:
+            return False
+        name, p_access, p_refresh, p_expires = best
+        g.set_setting(AUTH_KEY, p_access)
+        g.set_setting(REFRESH_KEY, p_refresh)
+        g.set_setting(EXPIRES_KEY, str(p_expires))
+        if self._stored_login()[1] != p_refresh:
+            g.log(f"WeTrakr: the newer login held by {name} did not save", "warning")
+            return False
+        g.log(f"WeTrakr: took over the newer login held by {name} (valid for {(p_expires - time.time()) / 3600:.1f} h)", "info")
+        return True
+
+    @staticmethod
+    def _take_shared_lock(wait):
+        """The renew lock shared with the other holders: our mark, or '' when one keeps it for longer than 'wait' seconds"""
+        window, end = xbmcgui.Window(10000), time.time() + wait
+        while True:
+            raw = window.getProperty(SHARED_LOCK)
+            try:
+                stamp = float(raw.split("|")[-1]) if raw else 0.0
+            except ValueError:
+                stamp = 0.0
+            if not raw or time.time() - stamp > SHARED_LOCK_STALE:
+                mine = f"seren|{uuid.uuid4().hex}|{time.time()}"
+                window.setProperty(SHARED_LOCK, mine)
+                xbmc.sleep(250)
+                if window.getProperty(SHARED_LOCK) == mine:
+                    return mine
+            if time.time() >= end or g.wait_for_abort(0.5):
+                return ""
+
+    @staticmethod
+    def _drop_shared_lock(mine):
+        window = xbmcgui.Window(10000)
+        if mine and window.getProperty(SHARED_LOCK) == mine:
+            window.clearProperty(SHARED_LOCK)
+
+    @staticmethod
+    def _fingerprint(refresh):
+        return hashlib.sha256((refresh or "").encode()).hexdigest()[:12]
+
+    def renew_early(self):
+        """Background renewal (maintenance loop): once less than EARLY_RENEW_LEAD is left, also without any use of WeTrakr. Never
+        signs out. True when the stored login changed."""
+        access, refresh, expires = self._stored_login()
+        if not refresh or not expires or expires - time.time() > EARLY_RENEW_LEAD:
+            return False
+        if xbmc.getCondVisibility("Window.IsVisible(addonsettings)"):
+            return False  # hidden settings are not saved while a settings window is open
+        if self._blocked():
+            return False
+        try:
+            tried = float(g.get_runtime_setting(RENEW_TRIED) or 0)
+        except (TypeError, ValueError):
+            tried = 0.0
+        if time.time() - tried < RENEW_GAP or g.get_runtime_setting(EARLY_REFUSED) == self._fingerprint(refresh):
+            return False
+        if self._adopt_peer_login(self._am_has_login()):
+            return True
+        g.set_runtime_setting(RENEW_TRIED, str(int(time.time())))
+        g.log(f"WeTrakr renewal: refreshing ({(expires - time.time()) / 3600:.1f} h left)", "info")
+        self._refresh(seen_access=access, early=True)
+        return self._stored_login()[1] != refresh
 
     # endregion
 
@@ -338,12 +458,17 @@ class WeTrakrAPI:
     # region token refresh
     def _usable_token(self):
         access, refresh, _ = self._stored_login()
+        if access and refresh and self._expiring():
+            # siblings only when Account Manager holds a login: without it the two add-ons have separate sign-ins, and signing out of one
+            # must not end the other's session
+            self._adopt_peer_login(self._am_has_login())
+            access, refresh, _ = self._stored_login()
         if (not access or self._expiring()) and refresh:
             self._refresh(seen_access=access)
             access = self._stored_login()[0]
         return access
 
-    def _refresh(self, seen_access):
+    def _refresh(self, seen_access, early=False):
         """Trades the stored refresh token for new tokens. seen_access is the access token the caller used (empty if it had none).
         True when a usable access token is stored afterwards. The login is only cleared when WeTrakr says the refresh token is dead
         (HTTP 401: invalid, expired, revoked, rotated more than a minute ago, or the user is disabled - the docs say it never works
@@ -359,23 +484,45 @@ class WeTrakrAPI:
                 if not refresh:
                     self._signed_out("no refresh token")
                     return False
-                response = self._send("POST", "/oauth/token/refresh", {"refresh_token": refresh})
-                if response is None:
-                    return False
-                if response.status_code == 200 and self._save_tokens(self._json(response)):
-                    g.log("Refreshed WeTrakr token")
+                siblings = self._am_has_login()
+                if self._adopt_peer_login(siblings):
                     return True
-                if response.status_code == 401:
-                    stored = self._stored_login()[1]
-                    if stored and stored != refresh:
-                        # rotated by another process while this request was on its way: use its value once
-                        retry = self._send("POST", "/oauth/token/refresh", {"refresh_token": stored})
-                        if retry is not None and retry.status_code == 200 and self._save_tokens(self._json(retry)):
+                lock = self._take_shared_lock(0 if early else 15)
+                if not lock:
+                    return bool(self.access_token) and not self._expiring()
+                try:
+                    if self._adopt_peer_login(siblings):  # renewed by another holder while this one waited
+                        return True
+                    stored_access, refresh, _ = self._stored_login()
+                    if stored_access and stored_access != access and not self._expiring():
+                        return True
+                    if not refresh:
+                        return False
+                    response = self._send("POST", "/oauth/token/refresh", {"refresh_token": refresh})
+                    if response is None:
+                        return False
+                    if response.status_code == 200 and self._save_tokens(self._json(response)):
+                        g.log("Refreshed WeTrakr token")
+                        return True
+                    if response.status_code == 401:
+                        stored = self._stored_login()[1]
+                        if stored and stored != refresh:
+                            # rotated by another process while this request was on its way: use its value once
+                            retry = self._send("POST", "/oauth/token/refresh", {"refresh_token": stored})
+                            if retry is not None and retry.status_code == 200 and self._save_tokens(self._json(retry)):
+                                return True
+                        if self._adopt_peer_login(True):  # the other add-on renewed the shared login: use its copy
                             return True
-                    self._signed_out("refresh refused (HTTP 401)")
-                else:
-                    g.log(f"WeTrakr token refresh: HTTP {response.status_code}, login kept", "warning")
-                return False
+                        if early:  # the access token still works: keep it, and do not send this refresh token again
+                            g.set_runtime_setting(EARLY_REFUSED, self._fingerprint(refresh))
+                            g.log("WeTrakr renewal: refused (HTTP 401), login kept until it expires", "warning")
+                        else:
+                            self._signed_out("refresh refused (HTTP 401)")
+                    else:
+                        g.log(f"WeTrakr token refresh: HTTP {response.status_code}, login kept", "warning")
+                    return False
+                finally:
+                    self._drop_shared_lock(lock)
         except LockTimeout:
             g.log("WeTrakr token refresh: another refresh is still running, giving up for now", "warning")
             stored = self._stored_login()
