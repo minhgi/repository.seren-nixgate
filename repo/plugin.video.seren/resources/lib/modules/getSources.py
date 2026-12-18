@@ -93,7 +93,7 @@ SCRAPER_TIERS = {
     'eztv': 6, 'kickass': 6, 'piratebay': 6, 'yts': 6,
     'torlock': 6, 'torrentfunk': 6, 'therarbg': 6,
     # Tier 7 — Slow or unreliable
-    'kickass2': 7, 'magnetdl': 7, 'showrss': 7,
+    'kickass2': 7, 'leet': 7, 'magnetdl': 7, 'showrss': 7,
 }
 
 # Scrapers to skip entirely — these providers are ignored even if installed in the package

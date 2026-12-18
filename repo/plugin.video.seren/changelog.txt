@@ -1,3 +1,10 @@
+[B]3.9.339[/B]
+[FIX] Source Select: the info card is now centered and evenly spaced: the title, the year and rating line, the source count, and for TV shows the show title and the season and episode line.
+
+[B]3.9.338[/B]
+[FIX] Source Select: the movie title in the top right panel is now centered, in line with the year and rating lines under it (it was right-aligned).
+[CHANGE] Scraping: a4kScrapers' leet is now listed in Tier 7 (slow or unreliable) in the tier table. It already ran there by default, so nothing changes in how a search behaves.
+
 [B]3.9.337[/B]
 [CHANGE] Scraping: in the anime tier (Tier 1) the last provider still searching (usually nyaa) now gets 8 seconds instead of 5 before it is left behind. a4kScrapers 2.99.189 makes nyaa send 3 searches per anime episode instead of up to 5 (2 when the show has no romaji title), still one request every 5 seconds, and send nothing more once a search is cancelled.
 

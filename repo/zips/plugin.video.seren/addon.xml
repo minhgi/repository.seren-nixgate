@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.seren" version="3.9.337" name="Seren" provider-name="Nixgates">
+<addon id="plugin.video.seren" version="3.9.339" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -67,6 +67,13 @@
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
         <news>
+            Changelog 3.9.339
+[FIX] Source Select: the info card is now centered and evenly spaced: the title, the year and rating line, the source count, and for TV shows the show title and the season and episode line.
+
+            Changelog 3.9.338
+[FIX] Source Select: the movie title in the top right panel is now centered, in line with the year and rating lines under it (it was right-aligned).
+[CHANGE] Scraping: a4kScrapers' leet is now listed in Tier 7 (slow or unreliable) in the tier table. It already ran there by default, so nothing changes in how a search behaves.
+
             Changelog 3.9.337
 [CHANGE] Scraping: in the anime tier (Tier 1) the last provider still searching (usually nyaa) now gets 8 seconds instead of 5 before it is left behind. a4kScrapers 2.99.189 makes nyaa send 3 searches per anime episode instead of up to 5 (2 when the show has no romaji title), still one request every 5 seconds, and send nothing more once a search is cancelled.
 

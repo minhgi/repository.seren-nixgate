@@ -489,102 +489,56 @@
 
 					<!-- TV Show Title -->
                     <control type="label">
-                        <top>25</top>
-                        <font>font27</font>
+                        <top>13</top>
+                        <left>0</left>
+                        <width>500</width>
                         <height>30</height>
-                        <align>right</align>
+                        <font>font27</font>
+                        <align>center</align>
                         <visible>!String.IsEmpty(Window().Property(item.info.season))</visible>
                         <label>[B][COLOR $INFO[Window().Property(settings.color)]][UPPERCASE]$INFO[Window().Property(item.info.tvshowtitle)][/UPPERCASE][/COLOR][/B]</label>
                     </control>
 
-					<!-- Movie Title -->
+<!-- Movie Title -->
                     <control type="label">
-                        <top>25</top>
-                        <font>font27</font>
+                        <top>13</top>
+                        <left>0</left>
+                        <width>500</width>
                         <height>30</height>
-                        <align>right</align>
+                        <font>font27</font>
+                        <align>center</align>
                         <visible>String.IsEmpty(Window().Property(item.info.season))</visible>
                         <label>[B][COLOR $INFO[Window().Property(settings.color)]][UPPERCASE]$INFO[Window().Property(item.info.title)][/UPPERCASE][/COLOR][/B]</label>
                     </control>
 
-					<!-- Season & Episode -->
+<!-- Season & Episode (one centered line) -->
                     <control type="label">
-                        <top>65</top>
-                        <height>30</height>
-                        <font>font12</font>
-                        <textcolor>FFFFFFFF</textcolor>
+                        <top>42</top>
                         <left>0</left>
-                        <width>235</width>
-                        <align>right</align>
-                        <visible>!String.IsEmpty(Window().Property(item.info.season))</visible>
-                        <label>Season: [COLOR $INFO[Window().Property(settings.color)]]$INFO[Window().Property(item.info.season)][/COLOR]</label>
-                    </control>
-
-                    <control type="label">
-                        <top>65</top>
+                        <width>500</width>
                         <height>30</height>
                         <font>font12</font>
-                        <textcolor>FFFFFFFF</textcolor>
-                        <left>235</left>
-                        <width>30</width>
                         <align>center</align>
                         <visible>!String.IsEmpty(Window().Property(item.info.season))</visible>
-                        <label>|</label>
+                        <label>Season: [COLOR $INFO[Window().Property(settings.color)]]$INFO[Window().Property(item.info.season)][/COLOR] | Episode: [COLOR $INFO[Window().Property(settings.color)]]$INFO[Window().Property(item.info.episode)][/COLOR]</label>
                     </control>
 
+<!-- Year & Rating (one centered line) -->
                     <control type="label">
-                        <top>65</top>
-                        <height>30</height>
-                        <font>font12</font>
-                        <textcolor>FFFFFFFF</textcolor>
-                        <left>265</left>
-                        <width>235</width>
-                        <align>left</align>
-                        <visible>!String.IsEmpty(Window().Property(item.info.season))</visible>
-                        <label>Episode: [COLOR $INFO[Window().Property(settings.color)]]$INFO[Window().Property(item.info.episode)][/COLOR]</label>
-                    </control>
-
-					<!-- Year & Rating -->
-                    <control type="label">
-                        <top>65</top>
-                        <height>30</height>
-                        <font>font12</font>
-                        <textcolor>FFFFFFFF</textcolor>
+                        <top>42</top>
                         <left>0</left>
-                        <width>235</width>
-                        <align>right</align>
-                        <visible>String.IsEmpty(Window().Property(item.info.season))</visible>
-                        <label>$ADDON[plugin.video.seren 30557]: [COLOR $INFO[Window().Property(settings.color)]]$INFO[Window().Property(item.info.year)][/COLOR]</label>
-                    </control>
-
-                    <control type="label">
-                        <top>65</top>
+                        <width>500</width>
                         <height>30</height>
                         <font>font12</font>
-                        <textcolor>FFFFFFFF</textcolor>
-                        <left>235</left>
-                        <width>30</width>
                         <align>center</align>
                         <visible>String.IsEmpty(Window().Property(item.info.season))</visible>
-                        <label>|</label>
+                        <label>$ADDON[plugin.video.seren 30557]: [COLOR $INFO[Window().Property(settings.color)]]$INFO[Window().Property(item.info.year)][/COLOR] | $ADDON[plugin.video.seren 30558]: [COLOR $INFO[Window().Property(settings.color)]]$INFO[Window().Property(item.info.mpaa)][/COLOR]</label>
                     </control>
 
+                    <!-- Number of sources listed -->
                     <control type="label">
-                        <top>65</top>
-                        <height>30</height>
-                        <font>font12</font>
-                        <textcolor>FFFFFFFF</textcolor>
-                        <left>265</left>
-                        <width>235</width>
-                        <align>left</align>
-                        <visible>String.IsEmpty(Window().Property(item.info.season))</visible>
-                        <label>$ADDON[plugin.video.seren 30558]: [COLOR $INFO[Window().Property(settings.color)]]$INFO[Window().Property(item.info.mpaa)][/COLOR]</label>
-                    </control>
-
-					<!-- Number of sources listed -->
-                    <control type="label">
-                        <top>90</top>
-                        <height>25</height>
+                        <top>72</top>
+                        <height>28</height>
                         <font>font12</font>
                         <textcolor>FFFFFFFF</textcolor>
                         <align>center</align>
