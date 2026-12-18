@@ -1,3 +1,4 @@
+import xbmcaddon
 import xbmcgui
 
 from resources.lib.database.providerCache import ProviderCache
@@ -5,6 +6,11 @@ from resources.lib.database.skinManager import SkinManager
 from resources.lib.gui.windows.base_window import BaseWindow
 from resources.lib.gui.windows.configure_provider_package import PackageConfiguration
 from resources.lib.modules.globals import g
+
+
+# Packages that are only a bridge to a separate Kodi add-on: the window shows that add-on's installed version
+# (the package's own meta.json version is not what the user wants to compare against).
+PACKAGE_ADDON_VERSION_SOURCES = {"Orion": "script.module.orion"}
 
 
 class ProviderPackages(BaseWindow):
@@ -44,7 +50,19 @@ class ProviderPackages(BaseWindow):
                 )
             for info in i:
                 item.setProperty(info, i[info])
+            item.setProperty("version", self._displayed_version(i["pack_name"], i["version"]))
             self.package_list.addItem(item)
+
+    @staticmethod
+    def _displayed_version(package_name, package_version):
+        """Version text for a package row: the linked add-on's installed version when there is one."""
+        addon_id = PACKAGE_ADDON_VERSION_SOURCES.get(package_name)
+        if not addon_id:
+            return package_version
+        try:
+            return xbmcaddon.Addon(addon_id).getAddonInfo("version") or package_version
+        except RuntimeError:  # add-on not installed or disabled: keep the package's own version
+            return package_version
 
     @staticmethod
     def _configure_package(package):

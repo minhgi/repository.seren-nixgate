@@ -546,9 +546,10 @@ class SourceSorter:
             0: None,
             1: "DV",
             2: "HDR",
+            3: "HYBRID",
         }
 
-        for i in range(1, 3):
+        for i in range(1, 4):
             hdrp = hdr_priority_settings.get(g.get_int_setting(f"general.hdrsort.{i}"))
             if hdrp is None:
                 break
@@ -648,6 +649,11 @@ class SourceSorter:
         return "HEVC" in source.get("info", {})
 
     def _get_hdr_sort_key(self, source):
+        # A release tagged HYBRID (Dolby Vision + HDR10) is ranked by its own Hybrid slot when the user put Hybrid
+        # in the DV/HDR sort; without a Hybrid slot it is scored as before, as the better of DV and HDR.
+        if "HYBRID" in source.get("info", {}) and "HYBRID" in self.hdr_priorities:
+            return self.hdr_priorities["HYBRID"]
+
         hdrp = -99
         dvp = -99
 

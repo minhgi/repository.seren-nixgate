@@ -1,3 +1,12 @@
+[B]3.9.342[/B]
+[CHANGE] Provider Packages: the Orion row now shows the version of the installed Orion add-on instead of the version of Seren's small Orion bridge package. If the Orion add-on is not installed the package version is shown as before. Nothing is updated or changed, only the text in the window.
+
+[B]3.9.341[/B]
+[CHANGE] Sorting, DV/HDR: the DV/HDR sort row now has a Hybrid choice (releases with both Dolby Vision and HDR10) and a third slot, so you can order Hybrid, DV and HDR yourself, like Hybrid, DV, HDR. Your saved choices and the default order are unchanged; a Hybrid release is only ranked by its own Hybrid slot when you pick Hybrid.
+
+[B]3.9.340[/B]
+[FIX] Settings, Providers: the heading above Check For Updates and the Manage Provider Packages button is now called Provider Packages, so the two no longer show the same text.
+
 [B]3.9.339[/B]
 [FIX] Source Select: the info card is now centered and evenly spaced: the title, the year and rating line, the source count, and for TV shows the show title and the season and episode line.
 

@@ -13,8 +13,8 @@ SORT_OPTIONS = {
     "size": [],
     "cam": [],
     "hevc": [],
-    "hdrsort": [30513, 30590, 30574],
-    # None, DV, HDR
+    "hdrsort": [30513, 30590, 30574, 31831],
+    # None, DV, HDR, Hybrid (one ranking slot per entry after None)
     "audiochannels": [],
     "seeders": [],
     "releasegroup": [],

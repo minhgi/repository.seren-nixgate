@@ -8299,3 +8299,7 @@ msgctxt "#31830"
 msgid "Scraper health reset failed: a4kScrapers is not installed"
 msgstr ""
 
+msgctxt "#31831"
+msgid "Hybrid"
+msgstr ""
+
