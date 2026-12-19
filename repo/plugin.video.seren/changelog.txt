@@ -1,3 +1,12 @@
+[B]3.9.345[/B]
+[FIX] Playback: when a source from an adaptive provider (a provider package that builds its own list item) fails while its stream is being fetched, Seren now treats it as a failed source instead of ending the play. With the playback watchdog on it goes on to the next source. With the watchdog off and Source Select in use, Source Select reopens so another source can be picked; without Source Select the play stops with a notice. Direct, cloud and torrent sources are unchanged.
+
+[B]3.9.344[/B]
+[FIX] Source Select: picking a source from an adaptive provider (a provider package that builds its own list item) a second time in the same Source Select, after a play had stopped, failed with a TypeError in Player.play(). The play call now gets the path of the list item the provider built. Direct, cloud and torrent sources are unchanged.
+
+[B]3.9.343[/B]
+[FIX] Playback Watchdog: a source from an adaptive provider (a provider package that builds its own list item) failed to start with the watchdog on (TypeError in the playlist add). The playlist now gets the path of the list item the provider built. Direct, cloud and torrent sources are unchanged.
+
 [B]3.9.342[/B]
 [CHANGE] Provider Packages: the Orion row now shows the version of the installed Orion add-on instead of the version of Seren's small Orion bridge package. If the Orion add-on is not installed the package version is shown as before. Nothing is updated or changed, only the text in the window.
 

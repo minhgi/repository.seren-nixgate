@@ -190,6 +190,25 @@ class SerenPlayer(xbmc.Player):
 
         self.playing_file = stream_link
         self.item_information = item_information
+
+        # An adaptive provider fetches its stream while it builds the list item, and that can fail (a site error, a missing
+        # stream). Build it first, before anything else is set up (3.9.345): nothing has been started yet, so the caller can go on
+        # to another source. Every other source type builds it further down, in the original order.
+        list_item = None
+        if isinstance(stream_link, dict):
+            try:
+                list_item = self._create_list_item(stream_link)
+            except Exception:
+                g.log_stacktrace()
+                g.log("Player: the provider could not build the stream for this source - nothing was started", "warning")
+                self.playback_error = True
+                if direct:
+                    g.close_busy_dialog()
+                else:
+                    g.cancel_playback()  # the first pick still owns the plugin handle: resolve it as failed
+                xbmcgui.Dialog().notification(g.ADDON_NAME, "Could not start this source", time=3000)
+                return
+
         self.smart_module = smartPlay.SmartPlay(item_information)
         self.mediatype = self.item_information["info"]["mediatype"]
         self.trakt_id = self.item_information["info"]["trakt_id"]
@@ -207,10 +226,13 @@ class SerenPlayer(xbmc.Player):
         self.playing_next_time = max(self.playing_next_time, (self.item_information["info"].get("duration") or 0) * (1 - (g.get_int_setting("playingnext.percent") / 100)))
 
         self._playback_marker = g.set_playback_marker(item_information)
+        if list_item is None:
+            list_item = self._create_list_item(stream_link)
         if direct:
-            self.play(stream_link, listitem=self._create_list_item(stream_link))
+            # An adaptive source is a dict, not a link (3.9.344): Player.play() needs the path its list item carries.
+            self.play(list_item.getPath() if isinstance(stream_link, dict) else stream_link, listitem=list_item)
         else:
-            xbmcplugin.setResolvedUrl(g.PLUGIN_HANDLE, True, self._create_list_item(stream_link))
+            xbmcplugin.setResolvedUrl(g.PLUGIN_HANDLE, True, list_item)
 
         # Start skip-segment handler in background for episodes and movies
         if (

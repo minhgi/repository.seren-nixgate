@@ -526,13 +526,20 @@ class PlaybackWatchdog(xbmc.Player):
         self._last_position = 0.0
         self._last_total = 0.0
 
-        # Build ListItem
-        listitem = self._build_listitem(stream_link, source, item_information)
+        # Build ListItem. An adaptive provider fetches its stream here and can fail (3.9.345): that is a failed source, not a
+        # crash, so the loop goes on to the next one.
+        try:
+            listitem = self._build_listitem(stream_link, source, item_information)
+        except Exception:
+            g.log_stacktrace()
+            g.log("Watchdog: the provider could not build the stream for this source - next source", "warning")
+            return "error"
 
         # Add to Kodi playlist so SerenPlayer's smart playlist logic
         # sees size==1 and can build the binge-watch queue
         g.PLAYLIST.clear()
-        g.PLAYLIST.add(stream_link, listitem)
+        # An adaptive source is a dict, not a link (3.9.343): the playlist needs the path its list item carries.
+        g.PLAYLIST.add(listitem.getPath() if isinstance(stream_link, dict) else stream_link, listitem)
 
         # Tell other add-ons this is Seren's play before Kodi starts it (it shows no plugin origin for a stream URL)
         self._playback_marker = g.set_playback_marker(item_information)
