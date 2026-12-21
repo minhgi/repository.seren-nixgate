@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.345" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.348" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -205,6 +205,16 @@
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
         <news>
+            Changelog 3.9.348
+[CHANGE] Now on by default: Filter Undesirables, Enable Search History, Skip Intro and Skip Credits / Outro (buttons only), and Save changes while a service is paused. A setting you changed yourself stays as you set it.
+
+            Changelog 3.9.347
+[FIX] Cross-Service Sync: a resume point the sync sent to Trakt is remembered as long as Trakt holds it; the refresh after a run no longer holds up the next run; help texts for the sync switch and Removals.
+
+            Changelog 3.9.346
+[NEW] Cross-Service Sync also copies ratings, Dropped and On Hold, Trakt and WeTrakr favorites, the items of custom lists with the same name, and resume points into Trakt. Reset resume position is copied too. Each has its own Off / Log only / On setting, Log only by default; the first run only records what each service has.
+[FIX] After a sync run that wrote something, Seren syncs those services and refreshes widgets.
+
             Changelog 3.9.345
 [FIX] Playback: when a source from an adaptive provider (a provider package that builds its own list item) fails while its stream is being fetched, Seren now treats it as a failed source instead of ending the play. With the playback watchdog on it goes on to the next source. With the watchdog off and Source Select in use, Source Select reopens so another source can be picked; without Source Select the play stops with a notice. Direct, cloud and torrent sources are unchanged.
 

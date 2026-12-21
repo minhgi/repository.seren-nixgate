@@ -410,6 +410,120 @@ def clear_resume_simkl(item_information):
 
 # endregion
 
+# region Cleared resume points
+
+
+def _resume_clear_mode():
+    """crosssync.resumeClear: 0 off, 1 log only, 2 on. Only while the sync is on."""
+    if not _enabled():
+        return 0
+    try:
+        mode = int(g.get_int_setting("crosssync.resumeClear", 1))
+    except Exception:
+        return 1
+    return mode if 0 <= mode <= 2 else 1
+
+
+def _clear_trakt_resume(item_information, key):
+    from resources.lib.database.trakt_sync.bookmark import TraktSyncDatabase
+    from resources.lib.indexers.trakt import TraktAPI
+
+    api = TraktAPI()
+    response = api.get(f"sync/playback/{key[0]}s", limit=250)
+    rows = response.json() if response is not None else None
+    for row in rows if isinstance(rows, list) else ():
+        media = row.get("movie") if key[0] == "movie" else row.get("show")
+        if str(((media or {}).get("ids") or {}).get("tmdb")) != str(key[1]):
+            continue
+        episode = row.get("episode") or {}
+        if key[0] != "movie" and (episode.get("season"), episode.get("number")) != (int(key[2]), int(key[3])):
+            continue
+        api.delete_request(f"sync/playback/{row.get('id')}")
+        trakt_id = ((row.get(key[0]) or {}).get("ids") or {}).get("trakt")
+        if trakt_id:
+            TraktSyncDatabase().remove_bookmark(trakt_id)
+
+
+def _clear_simkl_resume(item_information, key):
+    from resources.lib.indexers.simkl import SimklAPI
+
+    api = SimklAPI()
+    rows = api.get_json("sync/playback")
+    for row in rows if isinstance(rows, list) else ():
+        episode = row.get("episode") or {}
+        media = row.get("show") if episode else row.get("movie")
+        if bool(episode) != (key[0] != "movie") or str(((media or {}).get("ids") or {}).get("tmdb")) != str(key[1]):
+            continue
+        if episode and (episode.get("season"), episode.get("number") or episode.get("episode")) != (int(key[2]), int(key[3])):
+            continue
+        api.delete(f"sync/playback/{row.get('id')}")
+    clear_resume_simkl(item_information)  # the local row
+
+
+def _clear_wetrakr_resume(item_information, key):
+    """DELETE /scrobble/playing also cancels a title being played, so it is sent only when the title has a paused row."""
+    from resources.lib.indexers.wetrakr import WeTrakrAPI
+
+    api = WeTrakrAPI()
+    movie = key[0] == "movie"
+    ok, rows = api.get_list(f"/sync/tracking/playing/{key[0]}s")
+    for row in rows if ok else ():
+        ids = row.get("ids" if movie else "show_ids") or {}
+        if str(ids.get("tmdb")) != str(key[1]) or row.get("status") != "paused":
+            continue
+        if not movie and (row.get("season_number"), row.get("number")) != (int(key[2]), int(key[3])):
+            continue
+        body = {"movie": {"ids": {"tmdb": int(key[1])}}} if movie else {
+            "show": {"ids": {"tmdb": int(key[1])}}, "episode": {"season": int(key[2]), "number": int(key[3])}}
+        api.user_request("DELETE", "/scrobble/playing", body=body)
+        from resources.lib.database.wetrakr_sync import WeTrakrSyncDatabase
+
+        WeTrakrSyncDatabase().remove_bookmark(key[0], key[1], key[2], key[3])
+        return
+
+
+def mirror_clear_progress(source, item_information):
+    """The user cleared a resume point on `source`: it is noted (so no copy comes back) and cleared on the other services too.
+    Direct API calls only (no echo). Never raises."""
+    try:
+        key = _resume_key(item_information)
+        if key is None:
+            return
+        from resources.lib.modules import resumeCleared
+
+        resumeCleared.note("movie" if key[0] == "movie" else "tv", key[1], key[2], key[3])
+        mode = _resume_clear_mode()
+        if not mode:
+            return
+        from resources.lib.modules.bridgeSync import _wetrakr_setting_mode
+
+        targets = _targets(source)
+        if _wetrakr_setting_mode() == 2:
+            targets = targets | {"wetrakr"}
+        targets.discard(source)
+        if not targets:
+            return
+        if mode == 1:
+            g.log(f"cross_sync (cleared resume points, log only): On would clear {key} on {', '.join(sorted(targets))}", "info")
+            return
+        clears = {
+            "trakt": _clear_trakt_resume,
+            "mdblist": lambda info, _key: clear_resume_mdblist(info),
+            "simkl": _clear_simkl_resume,
+            "wetrakr": _clear_wetrakr_resume,
+        }
+        for name in sorted(targets):
+            try:
+                clears[name](item_information, key)
+            except Exception as e:
+                g.log(f"cross_sync: resume point not cleared on {name} - {type(e).__name__}", "warning")
+    except Exception as e:
+        g.log(f"cross_sync: cleared resume point not passed on - {type(e).__name__}", "warning")
+
+
+# endregion
+
+
 # region Watchlist (Trakt <-> MDBList full; Trakt/Simkl add-only per Simkl's destructive remove)
 
 
@@ -692,10 +806,10 @@ def mirror_rating_to_simkl(target, rating):
         mode = _simkl_ratings_mode()
         kind, tmdb_id = target[0], target[1]
         if not mode or rating is None or kind not in ("movie", "show"):
-            return
+            return "skip"
         rating = int(rating)
         if not 0 <= rating <= 10:
-            return
+            return "skip"
         from resources.lib.indexers.simkl import SimklAPI
 
         api = SimklAPI()
@@ -707,10 +821,10 @@ def mirror_rating_to_simkl(target, rating):
             simkl_id, listed = _simkl_listing(api, kind, tmdb_id)
             if simkl_id is None:
                 g.log(f"cross_sync (Simkl ratings): {what} for {label} not sent - Simkl could not be asked what list it is on", "info")
-                return
+                return "fail"
             if not (listed == "completed" if kind == "movie" else listed in _SIMKL_LISTS):
                 g.log(f"cross_sync (Simkl ratings): {what} for {label} not sent - Simkl list: {listed or 'none'} (a rating would change it)", "info")
-                return
+                return "skip"
             body = {key: [{"ids": {"simkl": simkl_id}, "rating": rating}]}
             path = "sync/ratings"
         else:
@@ -720,11 +834,11 @@ def mirror_rating_to_simkl(target, rating):
         if mode == 1:
             where = f" (Simkl list: {listed})" if listed else ""
             g.log(f"cross_sync (Simkl ratings, log only): On would send {what} for {label} to Simkl{where}", "info")
-            return
+            return "skip"
         response = api.post_json(path, body)
         if not isinstance(response, dict) or any((response.get("not_found") or {}).values()):
             g.log(f"cross_sync: Simkl did not take the {what} for {label}", "warning")
-            return
+            return "fail"
         if rating:
             try:
                 now = response["added"]["statuses"][0]["response"]["status"]
@@ -733,8 +847,10 @@ def mirror_rating_to_simkl(target, rating):
             if now and _simkl_list_name(now) != _simkl_list_name(listed):
                 g.log(f"cross_sync: Simkl moved {label} from {listed} to {now} when it took the rating", "warning")
         g.log(f"cross_sync (Simkl ratings): sent {what} for {label} to Simkl", "info")
+        return "ok"
     except Exception as e:
         g.log(f"cross_sync: failed to mirror rating to simkl: {e}", "error")
+        return "fail"
 
 
 # endregion

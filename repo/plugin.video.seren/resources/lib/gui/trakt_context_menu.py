@@ -1226,6 +1226,9 @@ class TraktContextMenu:
         from resources.lib.database.trakt_sync.bookmark import TraktSyncDatabase
 
         TraktSyncDatabase().remove_bookmark(item_information["trakt_id"])
+        from resources.lib.modules import cross_sync
+
+        cross_sync.mirror_clear_progress("trakt", item_information)
 
         g.container_refresh()
         g.notification(g.ADDON_NAME, g.get_language_string(30301))
@@ -1519,6 +1522,9 @@ class TraktContextMenu:
                 g.get_language_string(30960),
             )
             return
+        from resources.lib.modules import cross_sync
+
+        cross_sync.mirror_clear_progress("mdblist", item_information)
 
         g.container_refresh()
         g.notification(
@@ -2225,6 +2231,9 @@ class TraktContextMenu:
             return
 
         simkl_db.remove_bookmark(tmdb_id, media_type, season, number)
+        from resources.lib.modules import cross_sync
+
+        cross_sync.mirror_clear_progress("simkl", item_information)
         g.container_refresh()
         g.notification(
             f"{g.ADDON_NAME}: {self.header_text}",

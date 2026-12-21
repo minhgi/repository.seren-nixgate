@@ -6124,7 +6124,7 @@ msgid "Clears your saved Simkl login from Seren. Simkl has no app-initiated serv
 msgstr "Clears your saved Simkl login from Seren. Simkl has no app-initiated server-side sign-out, so also revoke access from Simkl's own website if you want to fully disconnect."
 
 msgctxt "#31313"
-msgid "Keep watched/collected/rated status in sync across your connected services (Trakt, MDBList, Simkl, and WeTrakr when its own setting is On) - both on a periodic background pass and immediately when you take an action from Seren's own context menu. Needs at least 2 services connected to do anything."
+msgid "Keep watched/collected/rated status in sync across your connected services (Trakt, MDBList, Simkl, and WeTrakr when its own setting is On) - both on a periodic background pass and immediately when you take an action from Seren's own context menu. Needs at least 2 services connected to do anything. TMDb Helper has the same sync: turn its Cross-Service Sync off before turning this one on, only one of the two should run."
 msgstr "Keep watched/collected/rated status in sync across your connected services (Trakt, MDBList, Simkl, and WeTrakr when its own setting is On) - both on a periodic background pass and immediately when you take an action from Seren's own context menu. Needs at least 2 services connected to do anything."
 
 msgctxt "#31314"
@@ -7407,7 +7407,7 @@ msgid "Also watched history"
 msgstr "Also watched history"
 
 msgctxt "#31622"
-msgid "What Cross-Service Sync does when you remove an item on the website or in an app of one service (not in Seren, which is copied at once). Removing from watched history deletes every play of the item on the other services, so it is a separate choice. An item is only removed after it is missing on two runs in a row; if a lot of items disappear at once nothing is removed. Watchlist and collection is the default. Also watched history adds unwatching. Log only writes what would be removed to the Kodi log and removes nothing. What is removed is written to bridge_removals.jsonl in Seren's userdata folder first."
+msgid "What Cross-Service Sync does when you remove an item on the website or in an app of one service (not in Seren, which is copied at once). Removing from watched history deletes every play of the item on the other services, so it is a separate choice. An item is only removed after it is missing on two runs in a row; if a lot of items disappear at once nothing is removed. Watchlist and collection is the default. Also watched history adds unwatching. Log only writes what would be removed to the Kodi log and removes nothing. What is removed is written to bridge_removals.jsonl in Seren's userdata folder first. Watchlist and collection also covers ratings, dropped and on hold, favorites and custom lists."
 msgstr "What Cross-Service Sync does when you remove an item on the website or in an app of one service (not in Seren, which is copied at once). Removing from watched history deletes every play of the item on the other services, so it is a separate choice. An item is only removed after it is missing on two runs in a row; if a lot of items disappear at once nothing is removed. Watchlist and collection is the default. Also watched history adds unwatching. Log only writes what would be removed to the Kodi log and removes nothing. What is removed is written to bridge_removals.jsonl in Seren's userdata folder first."
 
 msgctxt "#31623"
@@ -8303,3 +8303,50 @@ msgctxt "#31831"
 msgid "Hybrid"
 msgstr ""
 
+msgctxt "#31832"
+msgid "Sync ratings in the background"
+msgstr ""
+
+msgctxt "#31833"
+msgid "Copies ratings you give, change or remove on a website or app of one service to the others (movies, shows and episodes). The first run only records what each service has; later changes are copied, the newest winning. Ratings that already differ stay as they are. Simkl gets a rating only as allowed by the Simkl ratings setting. Log only writes what would be sent to the Kodi log."
+msgstr ""
+
+msgctxt "#31834"
+msgid "Sync Dropped and On Hold"
+msgstr ""
+
+msgctxt "#31835"
+msgid "Copies Dropped (all services) and On Hold (Simkl and WeTrakr, shows only) between services. Trakt and MDBList can only drop shows, and Trakt only one you have watched. The first run only records what each service has; later changes are copied. A title is never removed from any history. Log only writes what would be sent to the Kodi log."
+msgstr ""
+
+msgctxt "#31836"
+msgid "Sync favorites (Trakt and WeTrakr)"
+msgstr ""
+
+msgctxt "#31837"
+msgid "Copies movies and shows added to or removed from favorites between Trakt and WeTrakr. MDBList and Simkl have no favorites here. The first run only records what each service has; later changes are copied. Log only writes what would be sent to the Kodi log."
+msgstr ""
+
+msgctxt "#31838"
+msgid "Sync custom lists with the same name"
+msgstr ""
+
+msgctxt "#31839"
+msgid "For your own lists that have the same name on two or more of Trakt, MDBList and WeTrakr, copies movies and shows added or removed after the first run. A list is never created, renamed or deleted: make one with the same name to pair it. Simkl has no custom lists. Log only writes what would be sent to the Kodi log."
+msgstr ""
+
+msgctxt "#31840"
+msgid "Send resume points to Trakt"
+msgstr ""
+
+msgctxt "#31841"
+msgid "Sends resume points made on MDBList, Simkl or WeTrakr to Trakt, only between 5 and 75 percent, only for unwatched titles and never while something plays. Points that exist on the first run are recorded, not sent. Trakt does not say that it keeps a point sent this way, so try Log only first."
+msgstr ""
+
+msgctxt "#31842"
+msgid "Copy cleared resume points"
+msgstr ""
+
+msgctxt "#31843"
+msgid "When you use Reset resume position in Kodi, the resume point is removed from the other services as well. Log only writes what would be removed to the Kodi log. Clearing a resume point on a website is not copied."
+msgstr ""

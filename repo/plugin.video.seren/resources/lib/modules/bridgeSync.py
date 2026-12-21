@@ -144,6 +144,8 @@ import re
 import time
 from datetime import datetime, timezone
 
+from resources.lib.modules import resumeCleared
+from resources.lib.modules.bridgeExtra import BridgeExtra
 from resources.lib.modules.globals import g
 from resources.lib.modules.syncGateway import configured_providers
 
@@ -350,6 +352,7 @@ def run(force=False):
     if not _acquire_run():
         g.log("bridgeSync: a previous run is still in progress - skipping", "info")
         return False
+    bridge = None
     try:
         # A forced run comes from the trigger, which has already checked; a timed one waits here while Kodi is busy. The wait is
         # inside the run flag, so no second run can start beside this one.
@@ -364,6 +367,8 @@ def run(force=False):
         return True
     finally:
         _release_run()
+        if bridge:
+            bridge._refresh_after_writes()
 
 
 def _rebaseline(bridge):
@@ -432,16 +437,20 @@ def poll():
                 ran = True
         finally:
             _release_run()
+            if ran:
+                bridge._refresh_after_writes()
     finally:
         publish_finished(ran and _pending_removals())
 
 
-class _Bridge:
+class _Bridge(BridgeExtra):
     """State of one bridge run: the services involved, this run's saved/loaded Simkl views, the watch dates seen
     on the other services and the per-run caches."""
 
     def __init__(self, services, bridge_db):
         self.services = set(services)
+        self._pushed = {}  # {service: writes of the ratings / status / favorites / lists pass}
+        self._wrote = set()  # every service written to this run: what the local data is refreshed for
         self.wetrakr_last_stamp = None  # wetrakr_stamp() of this run's last_activities read; None after a write
         self.db = bridge_db
         self._ok = True  # False once the snapshot store failed: no further pushes this run
@@ -511,7 +520,12 @@ class _Bridge:
                 self._sync_watched_episodes,
                 self._sync_watchlist,
                 self._sync_collection,
+                self._sync_ratings,
+                self._sync_status,
+                self._sync_favorites,
+                self._sync_userlists,
                 self._sync_progress,
+                self._sync_resume_trakt,
             )
         ):
             if number:  # only between two steps: each step reads and writes on its own, so nothing it read goes stale
@@ -525,6 +539,20 @@ class _Bridge:
         self._simkl_finish()
         self._finish_run()
         g.log("bridgeSync: reconciliation complete", "info")
+
+    def _refresh_after_writes(self):
+        """After a run that wrote something: Seren's own copy of the written services is synced and widget rows are rebuilt.
+        bridge=False, so it does not ask for another run. A quiet run changes nothing."""
+        written = self._wrote | {service for service, n in self._removed.items() if n}
+        if not written or g.abort_requested():
+            return
+        import xbmc
+
+        actions = {"trakt": "syncTraktActivities", "mdblist": "syncMDBListActivities", "simkl": "syncSimklActivities",
+                   "wetrakr": "syncWeTrakrActivities"}
+        for service in sorted(written & set(actions)):
+            xbmc.executebuiltin(f'RunPlugin("plugin://plugin.video.seren/?action={actions[service]}")')
+        g.trigger_widget_refresh(if_playing=False, bridge=False)
 
     def _pause_if_busy(self, label):
         """Waits a short while when Kodi is busy starting a video (capped per step and per run)."""
@@ -800,6 +828,7 @@ class _Bridge:
                 return None
             reads[name] = data or {}
         views = {
+            "ratings": {},
             "movies": {},
             "shows": {},
             "anime": [],
@@ -817,6 +846,11 @@ class _Bridge:
                 tmdb_id, at = (media.get("ids") or {}).get("tmdb"), item.get("added_to_watchlist_at")
                 if tmdb_id and isinstance(at, str) and item.get("status") == "plantowatch":
                     views["added"][f"{kind or ('movie' if item.get('anime_type') == 'movie' or 'movie' in item else 'show')}:{tmdb_id}"] = at
+        for bucket, name, media_key, kind in (("movies", "movies", "movie", "movie"), ("shows", "yes", "show", "show")):  # not anime
+            for item in reads[name].get(bucket) or []:
+                tmdb_id = ((item.get(media_key) or {}).get("ids") or {}).get("tmdb")
+                if tmdb_id and item.get("user_rating"):
+                    views["ratings"][f"{kind}:{tmdb_id}"] = [item.get("user_rating"), item.get("user_rated_at")]
         for item in reads["movies"].get("movies") or []:
             tmdb_id = ((item.get("movie") or {}).get("ids") or {}).get("tmdb")
             if tmdb_id:
@@ -906,7 +940,7 @@ class _Bridge:
             return
         saved = meta.get("simkl")
         # views saved before the anime episodes were read (or with crosssync.anime off) cannot serve a run with it on
-        if saved and meta.get("simkl_activity") == stamp and (saved.get("anime_loaded") or not self._anime_reads()):
+        if saved and "ratings" in saved and meta.get("simkl_activity") == stamp and (saved.get("anime_loaded") or not self._anime_reads()):
             self._simkl = saved
             return
         self._simkl = self._simkl_load()
@@ -2394,6 +2428,8 @@ class _Bridge:
             return False, {}
         if target == "simkl":
             self._simkl_last_write = time.monotonic()
+        if response is not None and response.ok:
+            self._wrote.add(target)
         if response is None or not response.ok:
             g.log(
                 f"bridgeSync: {_TARGET_NAMES[target]} {path} push failed "
@@ -2904,6 +2940,7 @@ class _Bridge:
     def _wetrakr_forget_activity(self):
         """Drops this run's /sync/last_activities answer and the stamp taken from it (after a write both are older than the data)."""
         self.wetrakr_last_stamp = self._wt_activity = None
+        self._wrote.add("wetrakr")
 
     def _wetrakr_activity(self):
         if self._wt_activity is None:
@@ -3826,6 +3863,8 @@ class _Bridge:
         key = f"{'m' if row['media'] == 'movie' else 'e'}:{row['key']}"
         if key in self._mirror_chosen:
             self._meta_data().setdefault("resume_mirrored", {})[key] = time.time()
+            self._wrote.add(row.get("target") or "mdblist")
+            self._wrote.add("simkl")
 
     def _mirror_row(self, key, point):
         """A resume point of MDBList / Simkl as a progress row (both payloads), in the shape of a Trakt resume point."""
@@ -3892,7 +3931,7 @@ class _Bridge:
 
         def due(point, have, key_str):
             progress, at = point
-            if not (low <= progress <= high):
+            if not (low <= progress <= high) or resumeCleared.is_cleared(resumeCleared.load(), key_str, at):
                 return False
             if have is None:
                 # The other service holds nothing. If this item was mirrored before, a point that is only the copy that arrived
@@ -4111,6 +4150,7 @@ class _Bridge:
                 return
         else:
             movies, episodes = [], []  # Trakt is not in use: it holds no resume points; MDBList and Simkl are still mirrored
+        movies, episodes = self._resume_originals(movies, episodes)
         if movies:
             g.log(f"bridgeSync: trakt playback movie entry keys: {sorted(movies[0].keys())}", "debug")
         if episodes:
@@ -4123,6 +4163,9 @@ class _Bridge:
                     row = self._progress_row(media_type, entry)
                     if row:
                         rows.append(row)
+        cleared = resumeCleared.load()
+        rows = [r for r in rows if not resumeCleared.is_cleared(
+            cleared, f"{'m' if r['media'] == 'movie' else 'e'}:{r['key']}", r["paused_at"])]
 
         if wetrakr:
             try:

@@ -467,6 +467,9 @@ class WeTrakrManager:
             self.database().remove_bookmark(kind, tmdb_id, season, episode)
         except Exception:  # pylint: disable=broad-except
             g.log_stacktrace()
+        from resources.lib.modules import cross_sync
+
+        cross_sync.mirror_clear_progress("wetrakr", info)
         self._notify(STR_ALREADY if status == "already" else STR_DONE_RESET)
         self._refresh()
 

@@ -5,7 +5,7 @@
 			<group id="1" label="30591">
 				<setting id="searchHistory" type="boolean" label="30161" help="31216">
 					<level>0</level>
-					<default>false</default>
+					<default>true</default>
 					<control type="toggle"/>
 				</setting>
 				<setting id="general.hideSpecials" type="boolean" label="30172" help="31217">
@@ -1589,6 +1589,7 @@
 					<level>0</level>
 					<default>180</default>
 					<constraints>
+						<step>15</step>
 						<minimum>15</minimum>
 						<maximum>1440</maximum>
 					</constraints>
@@ -1619,23 +1620,6 @@
 					</dependencies>
 					<control type="spinner" format="string"/>
 				</setting>
-				<setting id="crosssync.anime" type="integer" label="31625" help="31626" parent="crosssync.enabled">
-					<level>0</level>
-					<default>1</default>
-					<constraints>
-						<options>
-							<option label="31618">0</option>
-							<option label="31619">1</option>
-							<option label="31627">2</option>
-						</options>
-					</constraints>
-					<dependencies>
-						<dependency type="visible">
-							<condition operator="is" setting="crosssync.enabled">true</condition>
-						</dependency>
-					</dependencies>
-					<control type="spinner" format="string"/>
-				</setting>
 				<setting id="crosssync.animeSimkl" type="integer" label="31628" help="31629" parent="crosssync.enabled">
 					<level>0</level>
 					<default>1</default>
@@ -1654,6 +1638,23 @@
 					<control type="spinner" format="string"/>
 				</setting>
 				<setting id="crosssync.animeRemovals" type="integer" label="31630" help="31631" parent="crosssync.enabled">
+					<level>0</level>
+					<default>1</default>
+					<constraints>
+						<options>
+							<option label="31618">0</option>
+							<option label="31619">1</option>
+							<option label="31627">2</option>
+						</options>
+					</constraints>
+					<dependencies>
+						<dependency type="visible">
+							<condition operator="is" setting="crosssync.enabled">true</condition>
+						</dependency>
+					</dependencies>
+					<control type="spinner" format="string"/>
+				</setting>
+				<setting id="crosssync.anime" type="integer" label="31625" help="31626" parent="crosssync.enabled">
 					<level>0</level>
 					<default>1</default>
 					<constraints>
@@ -1781,6 +1782,77 @@
 						</options>
 					</constraints>
 					<dependencies>
+						<dependency type="enable">
+							<condition operator="is" setting="simkl.enabled">true</condition>
+						</dependency>
+						<dependency type="visible">
+							<condition operator="is" setting="crosssync.enabled">true</condition>
+						</dependency>
+					</dependencies>
+					<control type="spinner" format="string"/>
+				</setting>
+				<setting id="crosssync.ratings" type="integer" label="31832" help="31833" parent="crosssync.enabled">
+					<level>0</level>
+					<default>1</default>
+					<constraints>
+						<options>
+							<option label="31618">0</option>
+							<option label="31619">1</option>
+							<option label="31627">2</option>
+						</options>
+					</constraints>
+					<dependencies>
+						<dependency type="visible">
+							<condition operator="is" setting="crosssync.enabled">true</condition>
+						</dependency>
+					</dependencies>
+					<control type="spinner" format="string"/>
+				</setting>
+				<setting id="crosssync.status" type="integer" label="31834" help="31835" parent="crosssync.enabled">
+					<level>0</level>
+					<default>1</default>
+					<constraints>
+						<options>
+							<option label="31618">0</option>
+							<option label="31619">1</option>
+							<option label="31627">2</option>
+						</options>
+					</constraints>
+					<dependencies>
+						<dependency type="visible">
+							<condition operator="is" setting="crosssync.enabled">true</condition>
+						</dependency>
+					</dependencies>
+					<control type="spinner" format="string"/>
+				</setting>
+				<setting id="crosssync.favorites" type="integer" label="31836" help="31837" parent="crosssync.enabled">
+					<level>0</level>
+					<default>1</default>
+					<constraints>
+						<options>
+							<option label="31618">0</option>
+							<option label="31619">1</option>
+							<option label="31627">2</option>
+						</options>
+					</constraints>
+					<dependencies>
+						<dependency type="visible">
+							<condition operator="is" setting="crosssync.enabled">true</condition>
+						</dependency>
+					</dependencies>
+					<control type="spinner" format="string"/>
+				</setting>
+				<setting id="crosssync.userLists" type="integer" label="31838" help="31839" parent="crosssync.enabled">
+					<level>0</level>
+					<default>1</default>
+					<constraints>
+						<options>
+							<option label="31618">0</option>
+							<option label="31619">1</option>
+							<option label="31627">2</option>
+						</options>
+					</constraints>
+					<dependencies>
 						<dependency type="visible">
 							<condition operator="is" setting="crosssync.enabled">true</condition>
 						</dependency>
@@ -1788,6 +1860,43 @@
 					<control type="spinner" format="string"/>
 				</setting>
 				<setting id="crosssync.resumeMirror" type="integer" label="31785" help="31786" parent="crosssync.enabled">
+					<level>0</level>
+					<default>1</default>
+					<constraints>
+						<options>
+							<option label="31618">0</option>
+							<option label="31619">1</option>
+							<option label="31627">2</option>
+						</options>
+					</constraints>
+					<dependencies>
+						<dependency type="enable">
+							<condition operator="is" setting="simkl.enabled">true</condition>
+						</dependency>
+						<dependency type="visible">
+							<condition operator="is" setting="crosssync.enabled">true</condition>
+						</dependency>
+					</dependencies>
+					<control type="spinner" format="string"/>
+				</setting>
+				<setting id="crosssync.resumeTrakt" type="integer" label="31840" help="31841" parent="crosssync.enabled">
+					<level>0</level>
+					<default>1</default>
+					<constraints>
+						<options>
+							<option label="31618">0</option>
+							<option label="31619">1</option>
+							<option label="31627">2</option>
+						</options>
+					</constraints>
+					<dependencies>
+						<dependency type="visible">
+							<condition operator="is" setting="crosssync.enabled">true</condition>
+						</dependency>
+					</dependencies>
+					<control type="spinner" format="string"/>
+				</setting>
+				<setting id="crosssync.resumeClear" type="integer" label="31842" help="31843" parent="crosssync.enabled">
 					<level>0</level>
 					<default>1</default>
 					<constraints>
@@ -1875,7 +1984,7 @@
 			<group id="9" label="31800">
 				<setting id="limitqueue.enabled" type="boolean" label="31801" help="31802">
 					<level>0</level>
-					<default>false</default>
+					<default>true</default>
 					<control type="toggle"/>
 				</setting>
 			</group>
@@ -3600,7 +3709,7 @@
 				</setting>
 				<setting id="filter.undesirables" type="boolean" label="30701" help="30702">
 					<level>0</level>
-					<default>false</default>
+					<default>true</default>
 					<control type="toggle"/>
 				</setting>
 				<setting id="filter.undesirables.selectDefaults" type="action" label="30703" help="31338">
@@ -4763,7 +4872,7 @@
 			<group id="3" label="30896">
 				<setting id="skip.intro" type="boolean" label="30897" help="30898">
 					<level>0</level>
-					<default>false</default>
+					<default>true</default>
 					<control type="toggle"/>
 				</setting>
 				<setting id="skip.recap" type="boolean" label="30899" help="30900">
@@ -4773,7 +4882,7 @@
 				</setting>
 				<setting id="skip.credits" type="boolean" label="30901" help="30902">
 					<level>0</level>
-					<default>false</default>
+					<default>true</default>
 					<control type="toggle"/>
 				</setting>
 				<setting id="skip.staySeated" type="boolean" label="31634" help="31635">
