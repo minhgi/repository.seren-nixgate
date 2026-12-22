@@ -1045,6 +1045,7 @@ class Menus:
             )
 
             if genre_multiselect is None:
+                g.cancel_directory(silent=True)
                 return
             genre_string = "".join(f", {genres[selection]['slug']}" for selection in genre_multiselect)
 

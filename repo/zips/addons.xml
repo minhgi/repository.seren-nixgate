@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.349" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.350" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -204,7 +204,10 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>
+        <news>            Changelog 3.9.350
+[FIX] Cancelling the movie or show genre picker could leave the busy circle until Back was pressed (with "reuse language invoker" on).
+
+
             Changelog 3.9.349
 [CHANGE] Removed: the recheck of saved data and the widget reload after a Cross-Service Sync run. Widget marks can stay old until the next play, mark or restart.
 

@@ -623,6 +623,7 @@ class Menus:
                 f"{g.ADDON_NAME}: {g.get_language_string(30303)}", genre_display_list, useDetails=True
             )
             if genre_multiselect is None:
+                g.cancel_directory(silent=True)
                 return
             genre_string = ",".join([genres[i]["slug"] for i in genre_multiselect])
         else:
