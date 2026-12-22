@@ -1,3 +1,6 @@
+[B]3.9.349[/B]
+[CHANGE] Removed: the recheck of saved data and the widget reload after a Cross-Service Sync run. Widget marks can stay old until the next play, mark or restart.
+
 [B]3.9.348[/B]
 [CHANGE] Now on by default: Filter Undesirables, Enable Search History, Skip Intro and Skip Credits / Outro (buttons only), and Save changes while a service is paused. A setting you changed yourself stays as you set it.
 

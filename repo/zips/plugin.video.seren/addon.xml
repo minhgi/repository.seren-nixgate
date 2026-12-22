@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.seren" version="3.9.348" name="Seren" provider-name="Nixgates">
+<addon id="plugin.video.seren" version="3.9.349" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -67,6 +67,9 @@
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
         <news>
+            Changelog 3.9.349
+[CHANGE] Removed: the recheck of saved data and the widget reload after a Cross-Service Sync run. Widget marks can stay old until the next play, mark or restart.
+
             Changelog 3.9.348
 [CHANGE] Now on by default: Filter Undesirables, Enable Search History, Skip Intro and Skip Credits / Outro (buttons only), and Save changes while a service is paused. A setting you changed yourself stays as you set it.
 

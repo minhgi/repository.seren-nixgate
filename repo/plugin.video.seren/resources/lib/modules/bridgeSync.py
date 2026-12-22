@@ -367,8 +367,6 @@ def run(force=False):
         return True
     finally:
         _release_run()
-        if bridge:
-            bridge._refresh_after_writes()
 
 
 def _rebaseline(bridge):
@@ -437,8 +435,6 @@ def poll():
                 ran = True
         finally:
             _release_run()
-            if ran:
-                bridge._refresh_after_writes()
     finally:
         publish_finished(ran and _pending_removals())
 
@@ -450,7 +446,6 @@ class _Bridge(BridgeExtra):
     def __init__(self, services, bridge_db):
         self.services = set(services)
         self._pushed = {}  # {service: writes of the ratings / status / favorites / lists pass}
-        self._wrote = set()  # every service written to this run: what the local data is refreshed for
         self.wetrakr_last_stamp = None  # wetrakr_stamp() of this run's last_activities read; None after a write
         self.db = bridge_db
         self._ok = True  # False once the snapshot store failed: no further pushes this run
@@ -539,20 +534,6 @@ class _Bridge(BridgeExtra):
         self._simkl_finish()
         self._finish_run()
         g.log("bridgeSync: reconciliation complete", "info")
-
-    def _refresh_after_writes(self):
-        """After a run that wrote something: Seren's own copy of the written services is synced and widget rows are rebuilt.
-        bridge=False, so it does not ask for another run. A quiet run changes nothing."""
-        written = self._wrote | {service for service, n in self._removed.items() if n}
-        if not written or g.abort_requested():
-            return
-        import xbmc
-
-        actions = {"trakt": "syncTraktActivities", "mdblist": "syncMDBListActivities", "simkl": "syncSimklActivities",
-                   "wetrakr": "syncWeTrakrActivities"}
-        for service in sorted(written & set(actions)):
-            xbmc.executebuiltin(f'RunPlugin("plugin://plugin.video.seren/?action={actions[service]}")')
-        g.trigger_widget_refresh(if_playing=False, bridge=False)
 
     def _pause_if_busy(self, label):
         """Waits a short while when Kodi is busy starting a video (capped per step and per run)."""
@@ -2428,8 +2409,6 @@ class _Bridge(BridgeExtra):
             return False, {}
         if target == "simkl":
             self._simkl_last_write = time.monotonic()
-        if response is not None and response.ok:
-            self._wrote.add(target)
         if response is None or not response.ok:
             g.log(
                 f"bridgeSync: {_TARGET_NAMES[target]} {path} push failed "
@@ -2940,7 +2919,6 @@ class _Bridge(BridgeExtra):
     def _wetrakr_forget_activity(self):
         """Drops this run's /sync/last_activities answer and the stamp taken from it (after a write both are older than the data)."""
         self.wetrakr_last_stamp = self._wt_activity = None
-        self._wrote.add("wetrakr")
 
     def _wetrakr_activity(self):
         if self._wt_activity is None:
@@ -3863,8 +3841,6 @@ class _Bridge(BridgeExtra):
         key = f"{'m' if row['media'] == 'movie' else 'e'}:{row['key']}"
         if key in self._mirror_chosen:
             self._meta_data().setdefault("resume_mirrored", {})[key] = time.time()
-            self._wrote.add(row.get("target") or "mdblist")
-            self._wrote.add("simkl")
 
     def _mirror_row(self, key, point):
         """A resume point of MDBList / Simkl as a progress row (both payloads), in the shape of a Trakt resume point."""

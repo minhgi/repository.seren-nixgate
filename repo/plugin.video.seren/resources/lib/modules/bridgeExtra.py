@@ -387,7 +387,6 @@ class BridgeExtra:
         for service, n in written.items():
             state.get('stamp', {}).get(domain, {}).pop(service, None)
             self._pushed[service] = self._pushed.get(service, 0) + n
-            self._wrote.add(service)
             if service == 'wetrakr':
                 self._wetrakr_forget_activity()
                 self._meta_data().pop('wetrakr_tracking', None)
@@ -718,7 +717,6 @@ class BridgeExtra:
                 sent += 1
                 echo[key] = [p['progress'], time.time(), p['at']]
             if sent:
-                self._wrote.add('trakt')
                 kodi_log(f'bridgeSync →Trakt: {sent} resume point(s)', 1)
             for key, _point in ordered[5:]:
                 record.pop(key, None)
