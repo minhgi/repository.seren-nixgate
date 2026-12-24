@@ -1,3 +1,6 @@
+[B]3.9.351[/B]
+[FIX] Going Back to a list that Kodi had kept could show old watched marks, episodes-left numbers or resume points. The list is now refreshed once when that data changed after it was built.
+
 [B]3.9.350[/B]
 [FIX] Cancelling the movie or show genre picker could leave the busy circle until Back was pressed (with "reuse language invoker" on).
 

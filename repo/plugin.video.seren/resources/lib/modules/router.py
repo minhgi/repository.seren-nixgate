@@ -340,6 +340,10 @@ def dispatch(params):
 
     g.log(f"Seren, Running Path - {g.REQUEST_PARAMS}")
 
+    from resources.lib.modules import watch_stamp
+
+    watch_stamp.begin(None, None)  # a reused interpreter never carries the previous run's stamp over
+
     # Home menu (no action)
     if action is None:
         from resources.lib.gui import homeMenu
@@ -351,6 +355,8 @@ def dispatch(params):
 
     if redirect_if_switched_off(action):
         return
+
+    watch_stamp.begin(action, action_args)  # modules/watch_stamp.py: kept pages are refreshed on Back when watch data changed
 
     # O(1) dict dispatch for simple routes (~95 of ~120 total)
     handler = _ROUTE_TABLE.get(action)

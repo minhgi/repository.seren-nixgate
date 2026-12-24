@@ -2,7 +2,8 @@
 
 Kodi's Videos window reopens the last path it showed. The plugin only marks the page (Home property); the service thread replaces it
 once the window is idle on exactly that path: a Container.Update from the plugin itself is lost while the window is still loading.
-A page Kodi has saved is shown without running the plugin, so the thread also checks each page the window arrives on."""
+A page Kodi has saved is shown without running the plugin, so the thread also checks each page the window arrives on.
+3.9.351: it also refreshes such a page once when the watch data changed after it was built (modules/watch_stamp.py)."""
 import sys
 import threading
 import time
@@ -11,12 +12,17 @@ from urllib import parse
 import xbmc
 import xbmcgui
 
+from resources.lib.modules import watch_stamp
 from resources.lib.modules.globals import g
 
 PLUGIN_ROOT = "plugin://plugin.video.seren/"
 REDIRECT_PROPERTY = "seren.menu.redirect"  # '<time>|<path>'
 REDIRECT_SECONDS = 10  # a mark older than this is dropped, so it can never take over a later visit
 SERVICES = ("trakt", "mdblist", "simkl", "wetrakr")
+WATCH_SETTLE = 2.0  # a wrong stamp must stand this long (a window shows its new path with the old page's stamp for a moment)
+WATCH_LATE = 20.0  # looked at this long after a page arrives: the mark for a video just stopped can come after Back
+WATCH_LOOK_EVERY = 2.0
+NOT_READY = "Container.IsUpdating | Window.IsActive(busydialog) | Window.IsActive(busydialognocancel) | System.HasModalDialog"
 # Trakt account pages without the prefix (the Trakt rows of Discover, My Movies and My Shows). traktList is left out: it also shows public lists.
 TRAKT_PAGES = frozenset((
     "moviesRecommended", "showsRecommended",
@@ -69,6 +75,10 @@ class MenuRedirect(threading.Thread):
         super().__init__(name="seren-menu-redirect", daemon=True)
         self._stop_event = threading.Event()
         self._arrived = None  # the Seren page last checked in the Videos window; None while that window is not on screen
+        self._watch_path = None  # the page whose watch stamp is being looked at
+        self._watch_since = self._watch_next = 0.0
+        self._watch_done = False
+        self._watch_mark = None  # ((stamp, current), first seen)
 
     def stop(self):
         self._stop_event.set()
@@ -80,6 +90,10 @@ class MenuRedirect(threading.Thread):
                 self._tick(home)
             except Exception as e:  # pylint: disable=broad-except
                 g.log(f"MenuRedirect error: {e}", "warning")
+            try:
+                self._tick_watched()
+            except Exception as e:  # pylint: disable=broad-except
+                g.log(f"WatchStamp error: {e}", "warning")
             if monitor.waitForAbort(0.5):
                 break
 
@@ -111,6 +125,56 @@ class MenuRedirect(threading.Thread):
                 self._to_main_menu(path)
             else:
                 self._arrived = path
+
+    def _tick_watched(self):
+        """A list Kodi kept for Back is refreshed once when the watch data changed after it was built. Looked at for WATCH_LATE seconds after it
+        arrives, then left alone, so a later sync does not redraw a page in use."""
+        if xbmc.getCondVisibility("Window.IsVisible(fullscreenvideo)"):
+            self._watch_mark = None
+            return  # the same page comes back after the video: not a new arrival
+        if not xbmc.getCondVisibility("Window.IsVisible(MyVideoNav.xml)"):
+            self._watch_path = self._watch_mark = None
+            return
+        if not xbmc.getCondVisibility("Window.IsMedia") or xbmc.getCondVisibility(NOT_READY):
+            self._watch_mark = None
+            return
+        now = time.monotonic()
+        path = xbmc.getInfoLabel("Container.FolderPath")
+        if path != self._watch_path:
+            self._watch_path, self._watch_since, self._watch_next = path, now, 0.0
+            self._watch_done, self._watch_mark = not self._may_refresh(path), None
+        if self._watch_done:
+            return
+        if watch_stamp.sync_running():  # half written data: wait, and give the page its full time afterwards
+            self._watch_since, self._watch_mark = now, None
+            return
+        if now < self._watch_next:
+            return
+        if now - self._watch_since > WATCH_LATE:
+            self._watch_done = True
+            return
+        stamp = xbmc.getInfoLabel(f"Container.Property({watch_stamp.STAMP_PROPERTY})")
+        current = watch_stamp.current_like(stamp) if stamp else ""
+        if not current or current == stamp:
+            self._watch_mark, self._watch_next = None, now + (WATCH_LOOK_EVERY if stamp else 0.0)
+            return
+        if not self._watch_mark or self._watch_mark[0] != (stamp, current):
+            self._watch_mark = ((stamp, current), now)
+            return
+        if now - self._watch_mark[1] < WATCH_SETTLE:
+            return
+        if xbmc.getInfoLabel("Container.FolderPath") != path or xbmc.getCondVisibility(NOT_READY) or watch_stamp.sync_running():
+            return
+        self._watch_done = True  # before the refresh: the refreshed page has the same path, so it can never loop
+        g.log(f"WatchStamp: {path} was built before the last watch data change, refreshing it", "info")
+        xbmc.executebuiltin("Container.Refresh")
+
+    @staticmethod
+    def _may_refresh(path):
+        if not path.startswith(PLUGIN_ROOT):
+            return False
+        query = dict(parse.parse_qsl(parse.urlsplit(path).query))
+        return watch_stamp.may_refresh(query.get("action"), query.get("action_args"))
 
     def _to_main_menu(self, path):
         self._arrived = path

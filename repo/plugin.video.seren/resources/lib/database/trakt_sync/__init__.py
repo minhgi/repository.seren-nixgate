@@ -474,6 +474,13 @@ class TraktSyncDatabase(Database):
         self.execute_sql(
             "CREATE INDEX IF NOT EXISTS idx_list_items_lookup ON list_items(trakt_id, mediatype)"
         )
+        # 3.9.351: small partial indexes for modules/watch_stamp.py (24 ms -> under 1 ms with 172,000 episodes). Not in `schema`, same reason.
+        for name, target in (
+            ("idx_ws_episodes", "episodes(trakt_show_id, season, number) WHERE watched>0"),
+            ("idx_ws_shows", "shows(trakt_id, watched_episodes) WHERE watched_episodes>0"),
+            ("idx_ws_seasons", "seasons(trakt_id, watched_episodes) WHERE watched_episodes>0"),
+        ):
+            self.execute_sql(f"CREATE INDEX IF NOT EXISTS {name} ON {target}")
         _LIST_ITEMS_MIGRATED.add(self._db_file)
 
     def get_list_membership_count(self, trakt_id, mediatype):

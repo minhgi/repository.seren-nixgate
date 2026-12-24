@@ -7,6 +7,7 @@ import xbmcplugin
 from resources.lib.common import tools
 from resources.lib.database.trakt_sync import movies
 from resources.lib.database.trakt_sync import shows
+from resources.lib.modules import watch_stamp
 from resources.lib.modules.globals import g
 
 
@@ -141,6 +142,8 @@ class ListBuilder:
             g.cancel_directory()
             return
 
+        watch_stamp.loaded()  # before the rows are drawn
+
         list_items = []
         smart_play = params.pop("smart_play", False)
         no_paging = params.pop("no_paging", False)
@@ -200,6 +203,9 @@ class ListBuilder:
                         menu_item=g.create_icon_dict("next", base_path=g.ICONS_PATH),
                         **params,
                     )
+                stamp = watch_stamp.stamp_for(content_type)
+                if stamp:  # a page Kodi keeps for Back: modules/menu_redirect.py refreshes it once if the watch data changed since
+                    xbmcplugin.setProperty(g.PLUGIN_HANDLE, watch_stamp.STAMP_PROPERTY, stamp)
                 g.close_directory(content_type, sort=sort)
 
                 # Prefetch next page metadata in background (populates SQLite + L1 cache)
