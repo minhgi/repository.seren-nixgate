@@ -851,7 +851,7 @@ def dispatch(params):
                         else:
                             # Same start-up as the first pick: onAVStarted marks playback started once Kodi knows
                             # the file and its duration. Attaching right after play() tracked nothing.
-                            seren_player.play_source(current_link, ii, direct=True)
+                            seren_player.play_source(current_link, ii, resume_time=resume_time, direct=True)
 
                         if seren_player.playback_ended or g.abort_requested():
                             break
@@ -891,6 +891,7 @@ def dispatch(params):
                         if not new_link or new_link == "none":
                             break
 
+                        resume_time = seren_player.resume_time_for_next_pick(resume_time)
                         del seren_player
                         seren_player = _player_module.SerenPlayer()
                         current_link = new_link

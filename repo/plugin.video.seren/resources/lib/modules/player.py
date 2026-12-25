@@ -1779,6 +1779,15 @@ class SerenPlayer(xbmc.Player):
         bm = self.bookmark_sync.get_bookmark(self.trakt_id)
         self.offset = bm.get("resumeTime") if bm else None
 
+    def resume_time_for_next_pick(self, previous):
+        """Source Select re-pick: where this play stopped. ``previous`` when it never got far enough to have a resume point,
+        None when it was watched to the end."""
+        if not self.playback_started or self.current_time < self.ignoreSecondsAtStart:
+            return previous
+        if self.watched_percentage >= self.playCountMinimumPercent:
+            return None
+        return self.current_time
+
     def _handle_bookmark(self):
         try:
             g.clear_kodi_bookmarks()

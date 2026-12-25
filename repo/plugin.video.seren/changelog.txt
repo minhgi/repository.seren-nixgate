@@ -1,3 +1,6 @@
+[B]3.9.352[/B]
+[FIX] After stopping a video started with Source Select, picking again from the source list started at the beginning. It now resumes where you stopped.
+
 [B]3.9.351[/B]
 [FIX] Going Back to a list that Kodi had kept could show old watched marks, episodes-left numbers or resume points. The list is now refreshed once when that data changed after it was built.
 

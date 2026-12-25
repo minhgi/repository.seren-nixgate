@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.seren" version="3.9.351" name="Seren" provider-name="Nixgates">
+<addon id="plugin.video.seren" version="3.9.352" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -66,7 +66,11 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>            Changelog 3.9.351
+        <news>            Changelog 3.9.352
+[FIX] After stopping a video started with Source Select, picking again from the source list started at the beginning. It now resumes where you stopped.
+
+
+            Changelog 3.9.351
 [FIX] Going Back to a list that Kodi had kept could show old watched marks, episodes-left numbers or resume points. The list is now refreshed once when that data changed after it was built.
 
 
