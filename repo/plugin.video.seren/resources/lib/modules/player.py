@@ -29,6 +29,7 @@ class SerenPlayer(xbmc.Player):
         self.trakt_id = None
         self.mediatype = None
         self.offset = None
+        self.resume_percent = None
         self.playing_file = None
         self.scrobbling_enabled = g.get_bool_setting("trakt.scrobbling", True)
         self.item_information = None
@@ -165,7 +166,7 @@ class SerenPlayer(xbmc.Player):
     def bookmark_sync(self):
         return bookmark.TraktSyncDatabase()
 
-    def play_source(self, stream_link, item_information, resume_time=None, direct=False):
+    def play_source(self, stream_link, item_information, resume_time=None, direct=False, resume_percent=None):
         """Method for handling playing of sources.
 
         :param stream_link: Direct link of source to be played or dict containing more information about the stream
@@ -183,6 +184,7 @@ class SerenPlayer(xbmc.Player):
         self.playback_prefetch_done = False
         if resume_time:
             self.offset = float(resume_time)
+        self.resume_percent = resume_percent
 
         if not stream_link:
             g.cancel_playback()
@@ -249,7 +251,7 @@ class SerenPlayer(xbmc.Player):
 
         self._keep_alive()
 
-    def attach_to_playing(self, stream_link, item_information, resume_time=None):
+    def attach_to_playing(self, stream_link, item_information, resume_time=None, resume_percent=None):
         """Attach lifecycle management to an already-playing stream.
 
         Used by PlaybackWatchdog — the stream is already playing via
@@ -264,7 +266,11 @@ class SerenPlayer(xbmc.Player):
         self.pre_scrape_initiated = False
         self.playback_prefetch_done = False
         if resume_time:
-            self.offset = float(resume_time)
+            from resources.lib.modules.resumeRefresh import position_in_file
+
+            # the same length correction the watchdog made: WeTrakr waits for this position
+            self.offset = position_in_file(float(resume_time), resume_percent, self.getTotalTime()) or None
+            self.resume_percent = resume_percent
             # Watchdog already seeked to the resume position before the
             # monitoring window. Mark as resumed so _keep_alive() doesn't
             # do a second seek 30s later.
@@ -1460,7 +1466,11 @@ class SerenPlayer(xbmc.Player):
         self.min_time_before_scrape = max(self.total_time * 0.2, self.min_time_before_scrape)
 
         if self.offset and not self.resumed:
-            self.seekTime(self.offset)
+            from resources.lib.modules.resumeRefresh import position_in_file
+
+            self.offset = position_in_file(self.offset, self.resume_percent, self.total_time) or None
+            if self.offset:
+                self.seekTime(self.offset)
             self.resumed = True
 
         self._log_debug_information()

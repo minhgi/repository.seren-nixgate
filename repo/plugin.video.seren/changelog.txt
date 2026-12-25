@@ -1,3 +1,6 @@
+[B]3.9.353[/B]
+[FIX] When a video file is much shorter than the listed running time, resuming could jump past its end and stop. It now resumes at the same percentage of the file.
+
 [B]3.9.352[/B]
 [FIX] After stopping a video started with Source Select, picking again from the source list started at the beginning. It now resumes where you stopped.
 

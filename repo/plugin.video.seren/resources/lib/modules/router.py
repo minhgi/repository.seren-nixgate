@@ -583,6 +583,12 @@ def dispatch(params):
             resume_time = smart_play.handle_resume_prompt(
                 resume, force_resume_off, force_resume_on, force_resume_check, item_information=item_information
             )
+            # Read now: play_source deletes the local resume row when playback starts
+            resume_percent = None
+            if resume_time:
+                from resources.lib.modules import resumeRefresh
+
+                resume_percent = resumeRefresh.resume_percent(item_information, resume_time)
             background = helpers.show_persistent_window_if_required(item_information)
             # Clear out last resolved title for a show if we are doing a rescrape
             if overwrite_cache and item_information['info']['mediatype'] == g.MEDIA_EPISODE:
@@ -655,7 +661,7 @@ def dispatch(params):
 
                     from resources.lib.modules.playback_watchdog import PlaybackWatchdog
                     watchdog = PlaybackWatchdog()
-                    stream_link = watchdog.attempt_playback(sources, ii, pack_select, resume_time=resume_time)
+                    stream_link = watchdog.attempt_playback(sources, ii, pack_select, resume_time=resume_time, resume_percent=resume_percent)
                     # attempt_playback returns (stream_link, release_title) tuple
                     _release_title = None
                     if isinstance(stream_link, tuple):
@@ -724,7 +730,7 @@ def dispatch(params):
                             carry = (watchdog.attempts_made, set(watchdog.failed_titles))
                             watchdog = PlaybackWatchdog()
                             stream_link = watchdog.attempt_playback(
-                                sources2, ii2, pack_select, resume_time=resume_time, carry=carry
+                                sources2, ii2, pack_select, resume_time=resume_time, carry=carry, resume_percent=resume_percent
                             )
                             _release_title = None
                             if isinstance(stream_link, tuple):
@@ -835,7 +841,7 @@ def dispatch(params):
                 seren_player = _player_module.SerenPlayer()
                 if watchdog_used:
                     # Stream is already playing via watchdog — attach lifecycle
-                    seren_player.attach_to_playing(stream_link, ii, resume_time=resume_time)
+                    seren_player.attach_to_playing(stream_link, ii, resume_time=resume_time, resume_percent=resume_percent)
                 elif used_source_select:
                     # In-process source select loop — no PLAYLIST, no new plugin invocation.
                     # First play consumes setResolvedUrl (one-shot per handle); re-opens use
@@ -846,12 +852,12 @@ def dispatch(params):
                     first_play = True
                     while not g.abort_requested():
                         if first_play:
-                            seren_player.play_source(current_link, ii, resume_time=resume_time)
+                            seren_player.play_source(current_link, ii, resume_time=resume_time, resume_percent=resume_percent)
                             first_play = False
                         else:
                             # Same start-up as the first pick: onAVStarted marks playback started once Kodi knows
                             # the file and its duration. Attaching right after play() tracked nothing.
-                            seren_player.play_source(current_link, ii, resume_time=resume_time, direct=True)
+                            seren_player.play_source(current_link, ii, resume_time=resume_time, direct=True, resume_percent=resume_percent)
 
                         if seren_player.playback_ended or g.abort_requested():
                             break
@@ -891,12 +897,15 @@ def dispatch(params):
                         if not new_link or new_link == "none":
                             break
 
+                        previous = resume_time
                         resume_time = seren_player.resume_time_for_next_pick(resume_time)
+                        if resume_time != previous:
+                            resume_percent = seren_player.watched_percentage
                         del seren_player
                         seren_player = _player_module.SerenPlayer()
                         current_link = new_link
                 else:
-                    seren_player.play_source(stream_link, ii, resume_time=resume_time)
+                    seren_player.play_source(stream_link, ii, resume_time=resume_time, resume_percent=resume_percent)
             finally:
                 if background:
                     try:

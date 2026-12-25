@@ -23,6 +23,9 @@ from resources.lib.modules.globals import g
 
 DEADLINE = 8.0  # seconds for the whole refresh: the wait for a running sync plus the lookups, which run side by side
 
+SHORTER = 0.9  # a file under 90% of the length the resume point was made for counts as shorter
+END_MARGIN = 5.0  # a point this close to the end of the file (or past it) cannot be used
+
 _SYNC_LOCKS = {"trakt": "trakt.sync", "mdblist": "mdblist.sync", "simkl": "simkl.sync", "wetrakr": "wetrakr.sync"}
 
 
@@ -75,7 +78,7 @@ def newest_resume(item_information):
         best = max(candidates, key=lambda c: c[2])  # newest paused_at; max() keeps the first of equals (Trakt first)
         g.log(
             "Resume: "
-            + ", ".join(f"{n} {s}s at {p or 'unknown time'}" for n, s, p in candidates)
+            + ", ".join(f"{n} {s}s at {p or 'unknown time'}" for n, s, p, _ in candidates)
             + f" -> using {best[0]} ({best[1]}s) after {time.monotonic() - started:.1f}s",
             "info",
         )
@@ -168,7 +171,7 @@ def _candidates(services, info, mediatype, trakt_id):
         row = TraktSyncDatabase().get_bookmark(trakt_id)
         seconds = _number(row["resume_time"]) if row else None
         if seconds and seconds > 0:
-            found.append(("trakt", int(seconds), _normalise(row["paused_at"])))
+            found.append(("trakt", int(seconds), _normalise(row["paused_at"]), _number(row["percent_played"])))
 
     if "mdblist" in services and tmdb_id:
         from resources.lib.database.mdblist_sync.activities import MDBListSyncDatabase
@@ -176,7 +179,7 @@ def _candidates(services, info, mediatype, trakt_id):
         row = MDBListSyncDatabase().get_bookmark(tmdb_id, mediatype, season, number)
         seconds = _number(row["resume_time"]) if row else None
         if seconds and seconds > 0:
-            found.append(("mdblist", int(seconds), _normalise(row["paused_at"])))
+            found.append(("mdblist", int(seconds), _normalise(row["paused_at"]), _number(row["percent_played"])))
 
     if "simkl" in services and tmdb_id and duration:
         from resources.lib.database.simkl_sync.activities import SimklSyncDatabase
@@ -194,7 +197,7 @@ def _candidates(services, info, mediatype, trakt_id):
             )
         percent = _number(row["percent_played"]) if row else None
         if percent and 0 < percent < 100:  # Simkl keeps a percentage only: the item's runtime turns it into seconds
-            found.append(("simkl", int(percent / 100 * duration), _normalise(row["paused_at"])))
+            found.append(("simkl", int(percent / 100 * duration), _normalise(row["paused_at"]), percent))
 
     if "wetrakr" in services and tmdb_id and duration:
         from resources.lib.database.wetrakr_sync import WeTrakrSyncDatabase
@@ -202,10 +205,45 @@ def _candidates(services, info, mediatype, trakt_id):
         row = WeTrakrSyncDatabase().get_bookmark(mediatype, tmdb_id, season, number)
         percent = _number(row["percent_played"]) if row else None
         if percent and 0 < percent < 100:  # WeTrakr keeps a percentage only: the item's runtime turns it into seconds
-            found.append(("wetrakr", int(percent / 100 * duration), _normalise(row["paused_at"])))
+            found.append(("wetrakr", int(percent / 100 * duration), _normalise(row["paused_at"]), percent))
 
     # An item that is (almost) finished is not a resume point worth jumping to
     return [c for c in found if not duration or c[1] < duration]
+
+
+def resume_percent(item_information, seconds):
+    """Percentage belonging to a resume point in seconds: from the local row it came from, else from the listed duration."""
+    seconds = _number(seconds)
+    if not seconds or seconds <= 0:
+        return None
+    try:
+        info = item_information["info"]
+        trakt_id = (item_information.get("action_args") or {}).get("trakt_id") or info.get("trakt_id")
+        for _, secs, _, percent in _candidates(_enabled_services(), info, info.get("mediatype"), trakt_id):
+            if abs(secs - int(seconds)) <= 1 and percent and 0 < percent < 100:
+                return percent
+        duration = _number(info.get("duration"))
+        if duration and seconds < duration:
+            return seconds / duration * 100
+    except Exception as e:
+        g.log(f"Resume: no percentage for the resume point ({e})", "warning")
+    return None
+
+
+def position_in_file(seconds, percent, total):
+    """Where to resume in the file that is really playing (0 = from the start). Unchanged unless the file is clearly
+    shorter than the one the point was made for, or the point lies at or after its end."""
+    seconds, percent, total = _number(seconds) or 0.0, _number(percent), _number(total)
+    if seconds <= 0 or not total or total <= 0:
+        return seconds
+    usable = bool(percent and 0 < percent < 100)
+    past_end = seconds >= total - END_MARGIN
+    shorter = usable and total < seconds / percent * 100 * SHORTER
+    if not (past_end or shorter):
+        return seconds
+    target = percent / 100 * total if usable else 0.0
+    g.log(f"Resume: the file is {total:.0f}s long, resume point {seconds:.0f}s moved to {target:.0f}s", "info")
+    return target
 
 
 def _number(value):

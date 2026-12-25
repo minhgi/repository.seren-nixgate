@@ -199,6 +199,8 @@ class PlaybackWatchdog(xbmc.Player):
         self._last_av_change = 0.0
         self._attempt_started = time.time()  # for the callback log lines
         self._resume_seek_at = None  # time.time() of the first resume seek of the current attempt
+        self._resume_percent = None  # percentage belonging to the resume point, for a shorter file
+        self._resume_target = None  # where the current attempt seeks to (each file has its own length)
 
         # Detect subtitle services so we can wait for them to finish.
         # Gated on user setting — some setups have subtitle services that
@@ -309,7 +311,9 @@ class PlaybackWatchdog(xbmc.Player):
 
     # ── Main entry point ───────────────────────────────────────────────────
 
-    def attempt_playback(self, sources, item_information, pack_select=False, resume_time=None, carry=None):
+    def attempt_playback(
+        self, sources, item_information, pack_select=False, resume_time=None, carry=None, resume_percent=None
+    ):
         """Resolve sources with playback stall detection.
 
         Iterates through sources, resolves each, verifies content, plays it,
@@ -330,6 +334,7 @@ class PlaybackWatchdog(xbmc.Player):
             (None, None) if all sources failed or retries exhausted
         """
         self._resume_time = float(resume_time) if resume_time else None
+        self._resume_percent = resume_percent
         self._playback_marker = ""
         self.committed_source = None
         resolver = Resolver()
@@ -523,6 +528,7 @@ class PlaybackWatchdog(xbmc.Player):
         self._last_av_change = time.time()
         self._attempt_started = time.time()
         self._resume_seek_at = None
+        self._resume_target = None
         self._last_position = 0.0
         self._last_total = 0.0
 
@@ -625,11 +631,23 @@ class PlaybackWatchdog(xbmc.Player):
         # Seek to resume position BEFORE monitoring starts — so the user
         # sees the correct position immediately, not 30s from the beginning.
         if self._resume_time and self._resume_time > 0:
+            from resources.lib.modules.resumeRefresh import position_in_file
+
+            total = 0.0
+            for _ in range(20):  # the length can be 0 for a moment after the open
+                try:
+                    total = self.getTotalTime()
+                except Exception:
+                    total = 0.0
+                if total > 0 or self._playback_ended("start-up") or self._monitor.waitForAbort(0.25):
+                    break
+            self._resume_target = position_in_file(self._resume_time, self._resume_percent, total)
+        if self._resume_target and self._resume_target > 0:
             try:
-                self.seekTime(self._resume_time)
+                self.seekTime(self._resume_target)
                 self._resume_seek_at = time.time()
                 g.log(
-                    f"Watchdog: Seeked to resume position {self._resume_time:.0f}s",
+                    f"Watchdog: Seeked to resume position {self._resume_target:.0f}s",
                     "info",
                 )
             except Exception as e:
@@ -675,8 +693,8 @@ class PlaybackWatchdog(xbmc.Player):
 
         settle_start = time.time()
         last_time = -1.0
-        seek_settled = not bool(self._resume_time)  # Skip seek check if no resume
-        seek_target = float(self._resume_time) if self._resume_time else 0.0
+        seek_target = float(self._resume_target or 0.0)
+        seek_settled = seek_target <= 0  # Skip seek check if there is nowhere to seek to
         seek_position_ok = False  # getTime() is near the resume target
 
         # Resume seek retry state (see _RESUME_RETRY_*). All locals, so every source attempt starts clean.
