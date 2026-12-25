@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.353" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.354" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -204,7 +204,11 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>            Changelog 3.9.353
+        <news>            Changelog 3.9.354
+[FIX] Some shows would not play when the Trakt ID could not be looked up (for example after Trakt did not answer in time). Seren now finds the show by its TMDb number.
+
+
+            Changelog 3.9.353
 [FIX] When a video file is much shorter than the listed running time, resuming could jump past its end and stop. It now resumes at the same percentage of the file.
 
 

@@ -869,10 +869,19 @@ class GlobalVariables:
         if "item_type" not in action_args:
             return action_args
 
+        # TMDb Helper writes the word "None" for an ID it could not look up (a Trakt timeout, for one)
+        for key in ("trakt_id", "tmdb_id"):
+            if action_args.get(key) == "None":
+                action_args[key] = None
+
         if not action_args.get("trakt_id"):
-            g.log("legacy_action_args_converter: trakt_id is missing or None, cannot resolve", "warning")
-            action_args["mediatype"] = action_args.pop("item_type")
-            return action_args
+            trakt_id = g._trakt_id_from_tmdb(action_args)
+            if not trakt_id:
+                g.log("legacy_action_args_converter: trakt_id is missing or None, cannot resolve", "warning")
+                action_args["mediatype"] = action_args.pop("item_type")
+                action_args.pop("trakt_id", None)
+                return action_args
+            action_args["trakt_id"] = str(trakt_id)
 
         if "season" in action_args["item_type"]:
             from resources.lib.database.trakt_sync import shows
@@ -918,6 +927,26 @@ class GlobalVariables:
 
         action_args["mediatype"] = action_args.pop("item_type")
         return action_args
+
+    @staticmethod
+    def _trakt_id_from_tmdb(action_args):
+        """Trakt ID of the movie, or of the show for a show, season or episode request, from its TMDb ID; None if
+        Trakt has no answer. Read without the request cache, which would keep a failed lookup for hours."""
+        tmdb_id = action_args.get("tmdb_id")
+        if not tmdb_id:
+            return None
+        media_type = "movie" if action_args["item_type"] == "movie" else "show"
+        try:
+            from resources.lib.indexers.trakt import TraktAPI
+
+            results = TraktAPI().get_json(f"search/tmdb/{int(tmdb_id)}", type=media_type)
+            trakt_id = results[0].get("trakt_id") if results else None
+        except Exception as e:
+            g.log(f"Trakt ID lookup for TMDb {tmdb_id} failed: {e}", "warning")
+            return None
+        if trakt_id:
+            g.log(f"Found Trakt {media_type} {trakt_id} for TMDb {tmdb_id} (request came without a Trakt ID)", "info")
+        return trakt_id
 
     @staticmethod
     def _unresolvable_action_args(action_args, what):

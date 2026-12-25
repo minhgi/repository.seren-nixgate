@@ -1,3 +1,6 @@
+[B]3.9.354[/B]
+[FIX] Some shows would not play when the Trakt ID could not be looked up (for example after Trakt did not answer in time). Seren now finds the show by its TMDb number.
+
 [B]3.9.353[/B]
 [FIX] When a video file is much shorter than the listed running time, resuming could jump past its end and stop. It now resumes at the same percentage of the file.
 
