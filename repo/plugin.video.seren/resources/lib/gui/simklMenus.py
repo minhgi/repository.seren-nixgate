@@ -450,6 +450,11 @@ class Menus:
             return
         self.list_builder.show_list_builder(trakt_list, hide_watched=False, force_next_page=has_more)
 
+    def restore_dropped_shows(self):
+        from resources.lib.modules import simkl_restore
+
+        simkl_restore.restore(self.simkl_api)
+
     def watching_shows(self):
         self._status_shows("watching")
 
@@ -463,4 +468,11 @@ class Menus:
         self._status_shows("completed")
 
     def dropped_shows(self):
+        if g.PAGE == 1 and g.get_bool_setting("general.dropped.restoreHeader", False):
+            g.add_directory_item(
+                g.get_language_string(31854),
+                action="simklDroppedShowsRestore",
+                is_folder=False,  # an action, not a folder: a Container.Refresh on the list must not run the picker again
+                menu_item=g.create_icon_dict("shows_watched", g.ICONS_PATH),
+            )
         self._status_shows("dropped")

@@ -8378,3 +8378,31 @@ msgstr ""
 msgctxt "#31850"
 msgid "Sort Level 10"
 msgstr ""
+
+msgctxt "#31851"
+msgid "Watched Episodes"
+msgstr ""
+
+msgctxt "#31852"
+msgid "Episodes to mark as watched"
+msgstr ""
+
+msgctxt "#31853"
+msgid "Every aired episode is already marked as watched"
+msgstr ""
+
+msgctxt "#31854"
+msgid "Restore Dropped Shows (Simkl)"
+msgstr ""
+
+msgctxt "#31855"
+msgid "{} not listed: Specials or numbered differently on Simkl"
+msgstr ""
+
+msgctxt "#31856"
+msgid "No episode can be listed: Simkl numbers this show differently, or it could not be checked. Nothing was changed."
+msgstr ""
+
+msgctxt "#31857"
+msgid "Every aired episode that could be checked is already marked as watched"
+msgstr ""

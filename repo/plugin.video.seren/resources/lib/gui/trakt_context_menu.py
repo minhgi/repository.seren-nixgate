@@ -37,6 +37,7 @@ class TraktContextMenu:
         if scope == "trakt" and g.get_setting("trakt.auth") and g.get_bool_setting("trakt.enabled", False):
             self._handle_watched_options(item_information, item_type)
             self._handle_unwatched_pickers("trakt", item_information, item_type)
+            self._handle_watched_picker(item_type, 30278, 30279)
             self._handle_collected_options(item_information, trakt_id, display_type)
             self._handle_watchlist_options(item_information, item_type, trakt_id)
             self._handle_favorited_options(item_information, item_type, trakt_id)
@@ -83,6 +84,10 @@ class TraktContextMenu:
                     },
                     g.get_language_string(30279): {
                         "method": self._mark_unwatched,
+                        "info_key": "info",
+                    },
+                    g.get_language_string(31851): {
+                        "method": self._trakt_watched_episodes,
                         "info_key": "info",
                     },
                     g.get_language_string(31664): {
@@ -158,6 +163,7 @@ class TraktContextMenu:
                 # a show with only some episodes watched can also be marked unwatched as a whole (GitHub issue #15)
                 self.dialog_list.append(g.get_language_string(30955))
             self._handle_unwatched_pickers("mdblist", item_information, item_type)
+            self._handle_watched_picker(item_type, 30954, 30955)
 
             # Collection and Watchlist (3.9.134), placed after the watched toggle like Trakt's own order (watched, collected,
             # watchlisted). Gated on the local membership store only: the single applicable option, nothing before the
@@ -221,6 +227,10 @@ class TraktContextMenu:
                     },
                     g.get_language_string(30955): {
                         "method": self._mdblist_mark_unwatched,
+                        "info_key": "info",
+                    },
+                    g.get_language_string(31851): {
+                        "method": self._mdblist_watched_episodes,
                         "info_key": "info",
                     },
                     g.get_language_string(31664): {
@@ -289,9 +299,11 @@ class TraktContextMenu:
                     self.dialog_list.append(g.get_language_string(31087))
             else:
                 self.dialog_list.extend([g.get_language_string(31086), g.get_language_string(31087)])
+            self._handle_watched_picker(item_type, 31086, 31087)
             self.dialog_list.append(g.get_language_string(31090))
             options.update(
                 {
+                    g.get_language_string(31851): {"method": self._simkl_watched_episodes, "info_key": "info"},
                     g.get_language_string(31086): {
                         "method": self._simkl_mark_watched,
                         "info_key": "info",
@@ -384,6 +396,8 @@ class TraktContextMenu:
                         "method": manager.mark_unwatched,
                         "info_key": "info",
                     }
+                self._handle_watched_picker(item_type, wetrakr_manager.STR_SET_WATCHED, wetrakr_manager.STR_SET_UNWATCHED)
+                options[g.get_language_string(31851)] = {"method": self._wetrakr_watched_episodes, "info_key": "info"}
                 if wetrakr_target[0] in ("show", "movie"):  # 3.9.235: Plan to Watch, the entry that applies by the local copy
                     planned = wetrakr_manager.planned_gate(wetrakr_db, wetrakr_target)
                     plan_text = g.get_language_string(wetrakr_manager.STR_PLAN_REMOVE if planned else wetrakr_manager.STR_PLAN_ADD)
@@ -547,6 +561,35 @@ class TraktContextMenu:
                 self.dialog_list.append(g.get_language_string(31665))
             else:
                 self.dialog_list.extend([g.get_language_string(31664), g.get_language_string(31665)])
+
+    def _handle_watched_picker(self, item_type, mark_watched, mark_unwatched):
+        """'Watched Episodes', directly below Mark as Watched; where only Mark as Unwatched is offered, directly above it. Nothing is read
+        until it is picked."""
+        if item_type not in ("tvshow", "season", "episode"):
+            return
+        label = g.get_language_string(31851)
+        for string_id, after in ((mark_watched, 1), (mark_unwatched, 0)):
+            text = g.get_language_string(string_id)
+            if text in self.dialog_list:
+                self.dialog_list.insert(self.dialog_list.index(text) + after, label)
+                return
+
+    def _run_watched_picker(self, service, info):
+        from resources.lib.modules import watched_picker
+
+        watched_picker.run(service, info, f"{g.ADDON_NAME}: {self.header_text}")
+
+    def _trakt_watched_episodes(self, info):
+        self._run_watched_picker("trakt", info)
+
+    def _mdblist_watched_episodes(self, info):
+        self._run_watched_picker("mdblist", info)
+
+    def _simkl_watched_episodes(self, info):
+        self._run_watched_picker("simkl", info)
+
+    def _wetrakr_watched_episodes(self, info):
+        self._run_watched_picker("wetrakr", info)
 
     def _run_unwatched_picker(self, service, info, kind):
         from resources.lib.modules import unwatched_picker

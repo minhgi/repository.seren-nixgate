@@ -1,3 +1,14 @@
+[B]3.9.364[/B]
+[FIX] "Watched Episodes": the WeTrakr result now says how many episodes were marked, like the other services.
+
+[B]3.9.363[/B]
+[NEW] "Watched Episodes" now also in the Simkl and WeTrakr context menus, below Mark as Watched (the Simkl list leaves out Specials and episodes Simkl numbers differently, which covers most anime).
+[FIX] Restore Dropped Shows (Simkl) can be opened when only anime is dropped, and reports with a short pop-up like the other services.
+
+[B]3.9.362[/B]
+[NEW] "Watched Episodes" in the Trakt and MDBList context menus, below Mark as Watched: tick several episodes and mark them watched at once.
+[NEW] "Restore Dropped Shows (Simkl)" at the top of the Simkl Dropped Shows list (with the restore header setting on); shows with watch history or a rating move to Watching.
+
 [B]3.9.361[/B]
 [NEW] Sorting Configuration: two new choices, Audio (Dual-Audio, Multi-Audio, Sub, Dub in your own order) and Subtitles (Multi-Sub), and 10 sort levels instead of 8. Your saved order is unchanged.
 

@@ -899,11 +899,14 @@ def _wetrakr_menu_log(message, level="info"):
     g.log(f"cross_sync (WeTrakr menu): {message}", level)
 
 
-def _wetrakr_write(api, path, body, what):
-    """One write. Returns 'ok' (something changed), 'unchanged' or 'failed'. A 2xx answer is not enough, see read_outcome."""
+def _wetrakr_write(api, path, body, what, replies=None):
+    """One write. Returns 'ok' (something changed), 'unchanged' or 'failed'. A 2xx answer is not enough, see read_outcome.
+    replies = a list the response is appended to."""
     from resources.lib.gui.wetrakr_manager import read_outcome
 
     response = api.user_request("POST", path, body=body)
+    if replies is not None:
+        replies.append(response)
     if getattr(response, "status_code", None) == 420:
         _wetrakr_menu_log(f"{what}: the WeTrakr library is full for this account plan", "warning")
         return "failed"
@@ -986,6 +989,70 @@ def mirror_bulk_unwatched_to_wetrakr(show_tmdb_id, seasons, episodes):
             _wetrakr_reset_watched_stamp()
     except Exception as e:
         g.log(f"cross_sync: failed to mirror a bulk unwatched removal to wetrakr: {e}", "error")
+
+
+def mirror_bulk_watched_to_wetrakr(show_tmdb_id, episodes):
+    """The ticked episodes {season: [numbers]} of the Watched Episodes picker, in one request. Never a whole show. allow_rewatch False:
+    an episode already watched there gets no second play. Returns (ok, text) for the result dialog, or None."""
+    try:
+        mode = _wetrakr_menu_mode()
+        if not mode:
+            return None
+        nested = [
+            {"number": int(s), "episodes": [{"number": int(n)} for n in sorted(numbers, key=int)]}
+            for s, numbers in sorted(episodes.items(), key=lambda pair: int(pair[0]))
+            if numbers
+        ]
+        api = _wetrakr_client() if nested else None
+        if not api:
+            return None
+        if mode == 1:
+            _wetrakr_menu_log(f"log only: On would send the watched marks for picked episodes of show {show_tmdb_id} to WeTrakr: {nested}")
+            return None
+        return send_bulk_watched_to_wetrakr(api, show_tmdb_id, episodes)[:2]
+    except Exception as e:
+        g.log(f"cross_sync: failed to mirror picked watched episodes to wetrakr: {e}", "error")
+        return False, "failed"
+
+
+def send_bulk_watched_to_wetrakr(api, show_tmdb_id, episodes):
+    """One request marking {season: [numbers]} watched on WeTrakr. Returns (ok, text, changed): changed is False when nothing new was logged."""
+    try:
+        nested = [
+            {"number": int(s), "episodes": [{"number": int(n)} for n in sorted(numbers, key=int)]}
+            for s, numbers in sorted(episodes.items(), key=lambda pair: int(pair[0]))
+            if numbers
+        ]
+        if not nested:
+            return False, "failed", False
+        what = f"watched marks for picked episodes of show {show_tmdb_id}"
+        body = {
+            "shows": [{"ids": {"tmdb": int(show_tmdb_id)}, "status": "watched", "seasons": nested}],
+            "allow_rewatch": False,
+        }
+        replies = []
+        status = _wetrakr_write(api, "/sync/tracking", body, what, replies)
+        if status == "failed":
+            from resources.lib.modules import outbox
+
+            if outbox.saved_recently("wetrakr"):
+                return False, "saved - it will be sent when WeTrakr answers again", False
+            return False, "failed", False
+        _wetrakr_reset_watched_stamp()
+        from resources.lib.gui.wetrakr_manager import WeTrakrManager
+
+        WeTrakrManager("").drop_resume_points_in_scope(int(show_tmdb_id), [], episodes)
+        if status != "ok":
+            return True, "already watched there", False
+        try:
+            plays = replies[0].json()["added"]["plays"]
+            text = f"{len(plays)} marked as watched" if isinstance(plays, list) and plays else "done"
+        except Exception:
+            text = "done"
+        return True, text, True
+    except Exception as e:
+        g.log(f"cross_sync: failed to send picked watched episodes to wetrakr: {e}", "error")
+        return False, "failed", False
 
 
 def _wetrakr_list_holding(api, kind, tmdb_id):

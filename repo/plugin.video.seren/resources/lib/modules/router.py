@@ -218,6 +218,7 @@ _ROUTE_TABLE = {
     "simklHoldShows":            _menu("resources.lib.gui.simklMenus", "hold_shows"),
     "simklCompletedShows":       _menu("resources.lib.gui.simklMenus", "completed_shows"),
     "simklDroppedShows":         _menu("resources.lib.gui.simklMenus", "dropped_shows"),
+    "simklDroppedShowsRestore":  _menu("resources.lib.gui.simklMenus", "restore_dropped_shows"),
 
     # --- WeTrakr menus ---
     "wetrakrRecentMovies":       _menu("resources.lib.gui.wetrakrMenus", "recent_movies"),
