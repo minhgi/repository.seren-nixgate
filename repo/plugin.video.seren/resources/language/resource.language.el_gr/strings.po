@@ -1996,7 +1996,7 @@ msgstr "Τίτλος επεισοδίου"
 
 #: /resources/settings.xml:70 /resources/settings.xml:83
 msgctxt "#30357"
-msgid "01x01. Episode Title"
+msgid "1x01. Episode Title"
 msgstr "Season 01 Episode 01 Episode 01"
 
 #: /resources/settings.xml:71 /resources/settings.xml:84
@@ -2006,8 +2006,8 @@ msgstr "Εμφάνιση τίτλου: Τίτλος επεισοδίου"
 
 #: /resources/settings.xml:72 /resources/settings.xml:85
 msgctxt "#30359"
-msgid "Show Title: 01x01. Episode Title"
-msgstr "Εμφάνιση τίτλου: 01x01. Τίτλος επεισοδίου"
+msgid "Show Title: 1x01. Episode Title"
+msgstr "Εμφάνιση τίτλου: 1x01. Τίτλος επεισοδίου"
 
 #: /resources/settings.xml:158
 msgctxt "#30360"

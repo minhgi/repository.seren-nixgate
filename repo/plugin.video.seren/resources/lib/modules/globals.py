@@ -2192,7 +2192,10 @@ class GlobalVariables:
         if sort == "episode":
             xbmcplugin.addSortMethod(self.PLUGIN_HANDLE, xbmcplugin.SORT_METHOD_EPISODE)
         if not sort:
-            xbmcplugin.addSortMethod(self.PLUGIN_HANDLE, xbmcplugin.SORT_METHOD_NONE)
+            if content_type == self.CONTENT_EPISODE:  # label as built, rating on the right (the default masks are title and duration)
+                xbmcplugin.addSortMethod(self.PLUGIN_HANDLE, xbmcplugin.SORT_METHOD_NONE, labelMask="%L", label2Mask="%R  %D")
+            else:
+                xbmcplugin.addSortMethod(self.PLUGIN_HANDLE, xbmcplugin.SORT_METHOD_NONE)
         xbmcplugin.setContent(self.PLUGIN_HANDLE, content_type)
         # switch_menu: rows depend on the watch-service switches, so Kodi must not keep a copy (it showed the old menu after a switch)
         menu_caching = (self.menu_caching_enabled or cache) and not switch_menu

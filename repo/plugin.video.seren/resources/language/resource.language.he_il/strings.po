@@ -1966,8 +1966,8 @@ msgstr "שם הפרק"
 
 #: /resources/settings.xml:70 /resources/settings.xml:83
 msgctxt "#30357"
-msgid "01x01. Episode Title"
-msgstr "01x01. שם הפרק"
+msgid "1x01. Episode Title"
+msgstr "1x01. שם הפרק"
 
 #: /resources/settings.xml:71 /resources/settings.xml:84
 msgctxt "#30358"
@@ -1976,8 +1976,8 @@ msgstr "שם התוכנית: שם הפרק"
 
 #: /resources/settings.xml:72 /resources/settings.xml:85
 msgctxt "#30359"
-msgid "Show Title: 01x01. Episode Title"
-msgstr "שם התוכנית: 01x01. שם הפרק"
+msgid "Show Title: 1x01. Episode Title"
+msgstr "שם התוכנית: 1x01. שם הפרק"
 
 #: /resources/settings.xml:158
 msgctxt "#30360"

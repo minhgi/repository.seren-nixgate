@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.seren" version="3.9.364" name="Seren" provider-name="Nixgates">
+<addon id="plugin.video.seren" version="3.9.367" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -66,7 +66,11 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>            Changelog 3.9.364
+        <news>            Changelog 3.9.367
+[NEW] Episode lists show the season and episode number by default (1x01. Title). To change it: "General Episode Title Display Style".
+[NEW] Episode lists show the rating followed by the duration on the right (in skins that show that column, such as Estuary).
+
+            Changelog 3.9.364
 [FIX] "Watched Episodes": the WeTrakr result now says how many episodes were marked, like the other services.
 
             Changelog 3.9.363

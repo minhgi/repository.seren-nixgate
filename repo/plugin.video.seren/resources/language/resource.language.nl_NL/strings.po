@@ -2004,8 +2004,8 @@ msgstr "Aflevering Titel"
 
 #: /resources/settings.xml:70 /resources/settings.xml:83
 msgctxt "#30357"
-msgid "01x01. Episode Title"
-msgstr "01x01. Aflevering Titel"
+msgid "1x01. Episode Title"
+msgstr "1x01. Aflevering Titel"
 
 #: /resources/settings.xml:71 /resources/settings.xml:84
 msgctxt "#30358"
@@ -2014,8 +2014,8 @@ msgstr "Serie Titel: Aflevering Titel"
 
 #: /resources/settings.xml:72 /resources/settings.xml:85
 msgctxt "#30359"
-msgid "Show Title: 01x01. Episode Title"
-msgstr "Serie Titel: 01x01. Aflevering Titel"
+msgid "Show Title: 1x01. Episode Title"
+msgstr "Serie Titel: 1x01. Aflevering Titel"
 
 #: /resources/settings.xml:158
 msgctxt "#30360"

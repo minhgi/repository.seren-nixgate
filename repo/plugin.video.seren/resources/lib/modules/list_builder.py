@@ -295,11 +295,14 @@ class ListBuilder:
         if item["info"]["mediatype"] != "list" and not self.hide_unaired and not self.is_aired(item):
             name = g.color_string(tools.italic_string(name), "red")
 
+        number = ""
         if item["info"]["mediatype"] == "episode":
             if self.title_appends_mixed and mixed_list:
                 name = self._handle_episode_title_appending(name, item, self.title_appends_mixed)
             elif self.title_appends_general and not mixed_list:
                 name = self._handle_episode_title_appending(name, item, self.title_appends_general)
+                if self.title_appends_general == "1":
+                    number = self._episode_number(item)
 
             # Filler episode detection for anime
             name = self._handle_filler_tag(name, item, filler_detection_enabled)
@@ -316,20 +319,29 @@ class ListBuilder:
                 )
                 name = f"[{release_day}] {name}"
         item.update({"name": name})
-        item["info"]["title"] = name
+        # The number stays out of the title: skins put their own in front of ListItem.Title
+        item["info"]["title"] = name.replace(number, "", 1) if number else name
 
         return item
 
     @staticmethod
+    def _episode_number(item):
+        """'1x01. ', or '' when the season or episode number is missing."""
+        season, episode = item["info"].get("season"), item["info"].get("episode")
+        if season is None or episode is None:
+            return ""
+        return f"{season}x{str(episode).zfill(2)}. "
+
+    @staticmethod
     def _handle_episode_title_appending(name, item, title_append_style):
         if title_append_style == "1":
-            name = f"{str(item['info']['season']).zfill(2)}x{str(item['info']['episode']).zfill(2)} {name}"
+            name = f"{ListBuilder._episode_number(item)}{name}"
 
         elif title_append_style == "2":
             name = f"{g.color_string(item['info']['tvshowtitle'])}: {name}"
 
         elif title_append_style == "3":
-            name = f'{g.color_string(item["info"]["tvshowtitle"])}: {str(item["info"]["season"]).zfill(2)}x{str(item["info"]["episode"]).zfill(2)} {name}'
+            name = f'{g.color_string(item["info"]["tvshowtitle"])}: {ListBuilder._episode_number(item)}{name}'
 
         return name
 

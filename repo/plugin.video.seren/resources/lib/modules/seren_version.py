@@ -12,11 +12,27 @@ def _new_install_defaults():
     g.log("New install: WeTrakr starts switched off", "info")
 
 
+def _upgrade_defaults():
+    """3.9.366: episode numbers are on by default. Kodi keeps an add-on setting's stored 0 when its default changes, so it is
+    moved once, on upgrade; a later choice of "Episode Title" stays."""
+    previous = g.get_setting("seren.version")
+    if not previous:
+        return
+    try:
+        older = tuple(int(part) for part in previous.split(".")) < (3, 9, 366)
+    except ValueError:
+        return
+    if older and g.get_setting("general.appendepisodegeneral") == "0":
+        g.set_setting("general.appendepisodegeneral", "1")
+        g.log("Upgrade: episode numbers in episode lists switched on", "info")
+
+
 def do_version_change():
     if g.get_setting("seren.version") == g.CLEAN_VERSION:
         return
 
     _new_install_defaults()
+    _upgrade_defaults()
 
     # Clear stale Python bytecode cache — prevents old .pyc from overriding new .py files
     try:

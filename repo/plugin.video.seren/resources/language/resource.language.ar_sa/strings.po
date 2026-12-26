@@ -2001,7 +2001,7 @@ msgstr "عنوان الحلقة"
 
 #: /resources/settings.xml:70 /resources/settings.xml:83
 msgctxt "#30357"
-msgid "01x01. Episode Title"
+msgid "1x01. Episode Title"
 msgstr "{\\ fad (300,1500)\\ cH 000000\\3 cH 00 FFFF\\ fnArabic Types"
 
 #: /resources/settings.xml:71 /resources/settings.xml:84
@@ -2011,7 +2011,7 @@ msgstr "إظهار العنوان: عنوان الحلقة"
 
 #: /resources/settings.xml:72 /resources/settings.xml:85
 msgctxt "#30359"
-msgid "Show Title: 01x01. Episode Title"
+msgid "Show Title: 1x01. Episode Title"
 msgstr "عنوان العرض: 01 x 01. عنوان الحلقة"
 
 #: /resources/settings.xml:158
