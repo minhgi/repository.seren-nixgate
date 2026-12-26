@@ -56,9 +56,19 @@ def _sleeping_retry_handler():
     return not sleeping
 
 
+def _cache_saver(step):
+    try:
+        from resources.lib.database.cache import write_behind
+
+        getattr(write_behind, step)()
+    except Exception:
+        pass
+
+
 def seren_endpoint():
     try:
         g.init_globals(sys.argv)
+        _cache_saver("reopen")  # an interpreter may be reused: saves go to the background again
 
         if _sleeping_retry_handler() and not g.abort_requested():
             with TimeLogger(f"{g.REQUEST_PARAMS.get('action', '')}"):
@@ -69,6 +79,7 @@ def seren_endpoint():
         raise
 
     finally:
+        _cache_saver("flush")  # after the directory is closed: nothing on screen waits for it
         g.deinit()
 
 

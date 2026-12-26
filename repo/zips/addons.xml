@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.367" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.370" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -204,7 +204,18 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>            Changelog 3.9.367
+        <news>            Changelog 3.9.370
+[CHANGE] Clear All Cache removes pinned releases again.
+
+            Changelog 3.9.369
+[FIX] Clear Cache keeps your pinned releases.
+
+            Changelog 3.9.368
+[NEW] The cache saves in the background and loads the most used items when Kodi starts.
+[FIX] A damaged cache file is rebuilt on its own (pinned and last-played releases are kept when readable).
+[FIX] The cache file shrinks after a cleanup, and cached items no longer stay in memory past their real expiry.
+
+            Changelog 3.9.367
 [NEW] Episode lists show the season and episode number by default (1x01. Title). To change it: "General Episode Title Display Style".
 [NEW] Episode lists show the rating followed by the duration on the right (in skins that show that column, such as Estuary).
 

@@ -52,6 +52,13 @@ from resources.lib.modules.locale_playback import recover_orphaned_locale_overri
 from resources.lib.modules.accountmgr_sync import sync_accountmgr_credentials, snapshot_enabled_flags, protect_enabled_flags
 
 g.init_globals(sys.argv)
+
+# A damaged cache.db is replaced now, before anything else has it open
+try:
+    g.CACHE.check_damage()
+except Exception as e:
+    g.log(f"Cache damage check failed: {type(e).__name__}", "warning")
+
 do_version_change()
 
 # Snapshot user's intended enabled/disabled state BEFORE Account Manager runs its own
@@ -67,6 +74,9 @@ _prewarm_count = g.SETTINGS_CACHE.pre_warm_settings(g.SETTINGS_PATH)
 
 # Store immutable state in window properties so plugin calls skip full re-init
 g._store_service_state()
+
+# The most read items into memory, before the widgets ask for them
+g.CACHE.preload()
 
 # Pre-warm studio icons into window property so first list render doesn't block on listdir
 _ = g.studio_icons
@@ -172,4 +182,10 @@ finally:
         pass  # the service stopped before the watcher was started
     xbmcgui.Window(10000).clearProperty('seren.service.ready')
     del monitor
+    try:
+        from resources.lib.database.cache import write_behind
+
+        write_behind.flush()
+    except Exception:
+        pass
     g.deinit()

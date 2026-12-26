@@ -116,7 +116,7 @@ def _save(show_id, record):
 
 def pin(show_id, source, season):
     """User-set "always use this release": cache.db only, no runtime mirror, kept for 10 years so it survives
-    restarts/updates/rescrapes. A rescrape's forget() does not touch this; unpin() does not touch the last-played
+    restarts/updates/rescrapes (Clear All Cache removes it). A rescrape's forget() does not touch this; unpin() does not touch the last-played
     record."""
     record = _record(source.get("release_title", ""), source, season)
     try:

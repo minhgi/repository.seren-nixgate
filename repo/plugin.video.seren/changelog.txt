@@ -1,3 +1,14 @@
+[B]3.9.370[/B]
+[CHANGE] Clear All Cache removes pinned releases again.
+
+[B]3.9.369[/B]
+[FIX] Clear Cache keeps your pinned releases.
+
+[B]3.9.368[/B]
+[NEW] The cache saves in the background and loads the most used items when Kodi starts.
+[FIX] A damaged cache file is rebuilt on its own (pinned and last-played releases are kept when readable).
+[FIX] The cache file shrinks after a cleanup, and cached items no longer stay in memory past their real expiry.
+
 [B]3.9.367[/B]
 [NEW] Episode lists show the season and episode number by default (1x01. Title). To change it: "General Episode Title Display Style".
 [NEW] Episode lists show the rating followed by the duration on the right (in skins that show that column, such as Estuary).

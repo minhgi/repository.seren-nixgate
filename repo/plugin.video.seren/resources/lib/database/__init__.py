@@ -385,6 +385,7 @@ class SQLiteConnection(_connection):
         retries = 0
         exception = None
         while retries != 50 and not g.abort_requested():
+            connection = None
             try:
                 connection = sqlite3.connect(  # pylint: disable=no-member
                     self.path,
@@ -396,6 +397,8 @@ class SQLiteConnection(_connection):
                 self._set_connection_settings(connection)
                 return connection
             except Exception as error:
+                if connection is not None:
+                    connection.close()  # an open handle would block replacing a damaged file
                 self._retry_handler(error)
                 exception = error
             retries += 1
