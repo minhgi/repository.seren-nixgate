@@ -340,6 +340,14 @@ class AnimeCache(Database):
         )
         return [r["title_lower"] for r in rows] if rows else []
 
+    def find_dump_titles(self, word):
+        """[(anidb_id, title)] of the dump titles that hold this word."""
+        rows = self.fetchall(
+            "SELECT anidb_id, title_lower FROM anidb_titles_dump WHERE title_lower LIKE ?",
+            (f"%{word}%",),
+        )
+        return [(r["anidb_id"], r["title_lower"]) for r in rows] if rows else []
+
     # ── AniDB Full Data Cache (anidb_full_data table) ─────────────────────
 
     def get_anidb_full_data(self, anidb_id):

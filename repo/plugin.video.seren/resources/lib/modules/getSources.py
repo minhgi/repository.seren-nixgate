@@ -209,19 +209,18 @@ def pack_range_excludes(torrent, item_information):
     title = re.sub(r"[._]+", " ", str(torrent.get("release_title") or "").lower())
     if "complete" in title or _PACK_MULTI_SEASON_RE.search(title):
         return False
-    seasons = {s for s in (_int_or_none(info.get("season")), _int_or_none(info.get("alternative_season"))) if s is not None}
+    season, alternative = _int_or_none(info.get("season")), _int_or_none(info.get("alternative_season"))
     episodes = {e for e in (_int_or_none(info.get("episode")), _int_or_none(info.get("alternative_episode"))) if e is not None}
-    if not seasons or not episodes:
-        return False
-    covered = []
-    for m in _PACK_EP_RANGE_RE.finditer(title):
-        low, high = int(m.group(2)), int(m.group(3))
-        if int(m.group(1)) in seasons and high > low:
-            covered.append(set(range(low, high + 1)))
-    for m in _PACK_EP_MULTI_RE.finditer(title):
-        if int(m.group(1)) in seasons:
-            covered.append({int(n) for n in re.findall(r"\d+", m.group(2))})
-    return bool(covered) and not any(episodes & c for c in covered)
+    wanted = {s: episodes for s in (season, alternative) if s is not None and episodes}
+    # A label with the Trakt season counts in Trakt numbers only when the other numbering has its own season:
+    # S01E01-E24 does not hold S01E29 = S02E05
+    if season in wanted and alternative is not None and alternative != season and _int_or_none(info.get("episode")) is not None:
+        wanted[season] = {_int_or_none(info.get("episode"))}
+    ranges = [(int(m.group(1)), set(range(int(m.group(2)), int(m.group(3)) + 1)))
+              for m in _PACK_EP_RANGE_RE.finditer(title) if int(m.group(3)) > int(m.group(2))]
+    ranges += [(int(m.group(1)), {int(n) for n in re.findall(r"\d+", m.group(2))}) for m in _PACK_EP_MULTI_RE.finditer(title)]
+    ranges = [(s, held) for s, held in ranges if s in wanted]
+    return bool(ranges) and not any(wanted[s] & held for s, held in ranges)
 
 
 _SINGLE_EP_RE = re.compile(r"\bs(\d{1,2})\s?e(\d{1,3})(?!\d)")
@@ -328,6 +327,10 @@ class Sources:
         # and media_type for the whole instance) — compute once, not once per provider thread.
         self._simple_info_lock = threading.Lock()
         self._simple_info_cache = None
+        self._first_season = None    # names of the first season, filled together with _entry_titles
+        # Names of this anime's other entries; False = not built yet, None = nothing to compare with
+        self._entry_titles = False
+        self._entry_titles_lock = threading.Lock()
         self._cache_checked_hashes = set()
         self._cache_check_lock = threading.Lock()
         # S15 — Debrid cache grace: tracks in-flight TorrentCacheCheck batches.
@@ -848,7 +851,7 @@ class Sources:
         """How many of these sources the user will see: the ones passing their filters, de-duplicated the way source
         select does it (one row per release and debrid service). releases=True counts each release once however many
         debrid services have it (the tier skip). Shows no dialog. If counting fails, every source counts."""
-        sources = list(sources)
+        sources = [s for s in sources if not s.get('_doubtful_pack')]
         try:
             passing = list(self.source_sorter.filter_sources(sources))
             if releases:
@@ -1937,7 +1940,9 @@ class Sources:
         # Stored rows stay as they are: a range pack is right for the episodes it does cover; single-episode rows
         # mislabelled as packs are relabelled/hidden in memory only
         relevant_torrents = self._drop_out_of_range_packs(
-            self._fix_single_episode_packs(self.torrent_cache.get_torrents(self.item_information))
+            self._fix_single_episode_packs(
+                self._drop_other_entries(self.torrent_cache.get_torrents(self.item_information))
+            )
         )
 
         if len(relevant_torrents) > 0:
@@ -2246,7 +2251,7 @@ class Sources:
                         self._perf_hashes.setdefault(provider_name.lower(), set()).update(torrent_results)
                         self._live_hashes.setdefault(provider_name.lower(), set()).update(torrent_results)
 
-                    torrent_results = {t['hash']: t for t in self._fix_single_episode_packs(list(torrent_results.values()))}
+                    torrent_results = {t['hash']: t for t in self._fix_single_episode_packs(self._drop_other_entries(torrent_results.values()))}
                     self._store_torrent_results(torrent_results.values())
                     torrent_results = {t['hash']: t for t in self._drop_out_of_range_packs(list(torrent_results.values()))}
 
@@ -2266,6 +2271,8 @@ class Sources:
                         TorrentCacheCheck(self).torrent_cache_check(list(torrent_results.values()), info)
                         g.log(f"{provider_name} cache check took {time.time() - start_time} seconds", "debug")
                 else:
+                    if provider_type == "direct":
+                        results = self._drop_other_entries(results)
                     self.sources_information[f'{provider_type}Sources'] += results
 
             # Answered completely: not cut off by a cancel, a timeout or pre-termination, and still waited for
@@ -2566,7 +2573,8 @@ class Sources:
         )
         # Same count without unverified StoreAll candidates: the only one pre-termination may stop on
         self.sources_information['statistics']['filtered']['torrentsCachedVerified'] = _get_quality_count_dict(
-            [source for source in filtered_cached_torrents if not source.get('_cache_unverified')]
+            [source for source in filtered_cached_torrents
+             if not source.get('_cache_unverified') and not source.get('_doubtful_pack')]
         )
         self.sources_information['statistics']['filtered']['hosters'] = _get_quality_count_dict(
             self.source_sorter.filter_sources(list(self.sources_information['hosterSources'].values()))
@@ -3148,6 +3156,52 @@ class Sources:
         if len(kept) != len(torrents):
             g.log(f"Range packs: hid {len(torrents) - len(kept)} pack(s) whose stated episode range "
                   f"leaves out this episode", "info")
+        return kept
+
+    def _entry_titles_context(self):
+        """Names of the other entries (seasons with their own title, spin-offs, films) of the anime being watched, or None
+        when it is not anime or the entry is not known for certain."""
+        with self._entry_titles_lock:
+            if self._entry_titles is False:
+                self._entry_titles = None
+                try:
+                    self._entry_titles = self._build_entry_titles()
+                except Exception as e:
+                    g.log(f"Other-entry check not available: {e}", "warning")
+            return self._entry_titles
+
+    def _build_entry_titles(self):
+        from resources.lib.modules.anime.entry_titles import contexts_for_item
+        context, self._first_season = contexts_for_item(self.item_information)
+        return context
+
+    def _drop_other_entries(self, torrents):
+        """Leave out releases that name another season, spin-off or film of this anime."""
+        torrents = list(torrents)
+        for t in torrents:
+            t.pop("_doubtful_pack", None)
+        context = self._entry_titles_context() if torrents else None
+        first_season = self._first_season if torrents else None    # filled by the call above
+        if not context and not first_season:
+            return torrents
+        from resources.lib.modules.anime.entry_titles import names_other_entry, first_season_verdict
+        kept = []
+        for t in torrents:
+            title = t.get("release_title")
+            other = names_other_entry(title, context)
+            if other:
+                g.log(f"Other entry hidden: {title} (names '{other}')", "debug")
+                continue
+            verdict = first_season_verdict(title, t.get("package"), first_season)
+            if verdict == "hide":
+                g.log(f"Other entry hidden: {title} (first season only)", "debug")
+                continue
+            if verdict == "doubt":
+                t["_doubtful_pack"] = True
+                g.log(f"Doubtful pack listed last: {title}", "debug")
+            kept.append(t)
+        if len(kept) != len(torrents):
+            g.log(f"Other entries: hid {len(torrents) - len(kept)} release(s) of another season, spin-off or film", "info")
         return kept
 
     def _merge_torrents(self, new_torrents):

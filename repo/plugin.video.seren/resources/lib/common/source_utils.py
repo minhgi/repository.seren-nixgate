@@ -337,6 +337,31 @@ def get_info(release_title):
     return info
 
 
+_SORT_LANG_KEYWORDS = {
+    "MULTI-AUDIO": (" multi audio", " multi lang", " multiple audio", " multiple lang"),
+    "DUAL-AUDIO": (" dual audio", " dual "),
+    "DUB": (" dub ", " dubbed"),
+    "SUB": (" subbed", " fansub", " fan sub", " softsub", " soft sub", " eng sub", " english sub"),
+    "MULTI-SUB": (" multi sub", " multiple sub", " multisub"),
+}
+
+
+def get_language_sort_tags(source):
+    """
+    Audio/subtitle tags for the Audio and Subtitles sort levels only (never stored in source["info"], so filters and
+    the source list do not change). A bare MULTI counts as both kinds when neither is named.
+    :param source: source dictionary
+    :return: set of tags
+    """
+    title = f" {clean_title(source.get('release_title') or '')} "
+    info = source.get("info") or ()
+    tags = {tag for tag in _SORT_LANG_KEYWORDS if tag in info}
+    tags.update(tag for tag, words in _SORT_LANG_KEYWORDS.items() if any(word in title for word in words))
+    if " multi " in title and not tags & {"MULTI-AUDIO", "MULTI-SUB"}:
+        tags.update(("MULTI-AUDIO", "MULTI-SUB"))
+    return tags
+
+
 # ── Smart Foreign Language Filter ──────────────────────────────────────────────
 # Context-aware filter that uses Kodi's audio/subtitle language preferences and
 # Trakt/TVDB country_origin metadata to decide which releases are wanted.

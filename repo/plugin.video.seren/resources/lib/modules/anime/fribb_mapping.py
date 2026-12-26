@@ -215,6 +215,27 @@ def lookup_episode(imdb_id=None, tmdb_id=None, season=None, episode=None):
         conn.close()
 
 
+def unplaced_entries(tmdb_id, season_count):
+    """(entries, limit): TV entries filed under a TMDb season the show does not have (it has season_count), in order, and the lowest
+    season 1 offset above 0 (0 = none). Only for telling releases apart: nothing sent to a service may use it. Reads only."""
+    tmdb, count = _int(tmdb_id), _int(season_count)
+    conn = _connect() if tmdb and count else None
+    if conn is None:
+        return [], 0
+    try:
+        rows = conn.execute("SELECT * FROM anime WHERE type_rank = 0 AND tmdb_tv=? AND anilist_id IS NOT NULL "
+                            "ORDER BY season_rank, tmdb_offset", (tmdb,)).fetchall()
+        placed = [r["tmdb_offset"] for r in rows if r["season_rank"] == 1 and r["tmdb_offset"] > 0]
+        entries = [{"anilist_id": r["anilist_id"], "mal_id": r["mal_id"], "anidb_id": r["anidb_id"], "thetvdb_season": _season_value(r)}
+                   for r in rows if count < r["season_rank"] < 999 and r["tmdb_offset"] == 0]
+        return entries, min(placed, default=0)
+    except Exception as e:
+        g.log(f"Fribb unplaced entries failed: {e}", "debug")
+        return [], 0
+    finally:
+        conn.close()
+
+
 def bridge_records(anilist_ids):
     """{AniList id: {'kind': 'tv', 'ids': [TMDb TV id], 'season': TMDb season or None, 'offset': episode offset}} for the AniList ids the
     index knows a TMDb TV id for (the cross-service bridge maps Simkl's per-cour anime entries with it). ``season`` is None when the

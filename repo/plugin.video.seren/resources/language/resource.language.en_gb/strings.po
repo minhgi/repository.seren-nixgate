@@ -8350,3 +8350,31 @@ msgstr ""
 msgctxt "#31843"
 msgid "When you use Reset resume position in Kodi, the resume point is removed from the other services as well. Log only writes what would be removed to the Kodi log. Clearing a resume point on a website is not copied."
 msgstr ""
+
+msgctxt "#31844"
+msgid "Audio"
+msgstr ""
+
+msgctxt "#31845"
+msgid "Subtitles"
+msgstr ""
+
+msgctxt "#31846"
+msgid "Multi-Audio"
+msgstr ""
+
+msgctxt "#31847"
+msgid "Dual-Audio"
+msgstr ""
+
+msgctxt "#31848"
+msgid "Multi-Sub"
+msgstr ""
+
+msgctxt "#31849"
+msgid "Sort Level 9"
+msgstr ""
+
+msgctxt "#31850"
+msgid "Sort Level 10"
+msgstr ""

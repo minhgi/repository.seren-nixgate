@@ -24,6 +24,7 @@ class TorrentResolverBase(ApiBase):
     def __init__(self):
         super().__init__()
         self.pack_select = False
+        self._other_entry_only = False
         self.debrid_module = None
         self._source_normalization = None
         self.media_type = None
@@ -39,6 +40,7 @@ class TorrentResolverBase(ApiBase):
         """
         self.item_information = item_information
         self.pack_select = pack_select
+        self._other_entry_only = False
         if "tvshowtitle" not in item_information["info"]:
             self.media_type = "movie"
             return self._movie_resolve(item_information, torrent)
@@ -101,7 +103,7 @@ class TorrentResolverBase(ApiBase):
             # this hash as confirmed-cached and attempt it again silently.
             # Guard: skip when pack_select=True (user cancelled manual selection —
             # the torrent itself is fine) and skip for movies (different failure modes).
-            if self.media_type == "episode" and not self.pack_select:
+            if self.media_type == "episode" and not self.pack_select and not self._other_entry_only:
                 db_key = _DEBRID_PROVIDER_TO_DB_KEY.get(torrent.get('debrid_provider', ''))
                 if db_key and torrent.get('hash'):
                     g.log(
@@ -170,8 +172,32 @@ class TorrentResolverBase(ApiBase):
         if len(folder_details) == 1:
             return self._finalize_resolving(item_information, torrent, folder_details[0], folder_details)
 
-        best_match = source_utils.get_best_episode_match("path", folder_details, item_information)
+        best_match = self._best_episode_file(folder_details, item_information, torrent)
         return self._finalize_resolving(item_information, torrent, best_match, folder_details)
+
+    def _best_episode_file(self, files, item_information, torrent):
+        """The file of the requested episode; in an anime pack, not one of another season, spin-off or film."""
+        kept, sure = files, []
+        try:
+            from resources.lib.modules.anime.entry_titles import contexts_for_item, split_pack_files
+            context, first_season = contexts_for_item(item_information)
+            if context or first_season:
+                info = item_information["info"]
+                seasons = {int(s) for s in (info.get("season"), info.get("alternative_season")) if str(s or "").isdigit()}
+                keep, certain = split_pack_files(
+                    [i["path"] for i in files], torrent.get("release_title"), torrent.get("_doubtful_pack"),
+                    seasons, info.get("title"), context, first_season)
+                kept, sure = [files[i] for i in keep], [files[i] for i in certain]
+        except Exception as e:
+            g.log(f"In-pack entry check not available: {e}", "warning")
+            kept, sure = files, []
+        best = source_utils.get_best_episode_match("path", kept, item_information)
+        if best and sure and not any(best is i for i in sure):
+            best = source_utils.get_best_episode_match("path", sure, item_information) or best
+        if best is None and len(kept) < len(files) and source_utils.get_best_episode_match("path", files, item_information):
+            self._other_entry_only = True
+            g.log(f"Only files of another season or spin-off match in {torrent.get('release_title')}", "info")
+        return best
 
     @staticmethod
     def _try_m2ts_resolving(folder_details):

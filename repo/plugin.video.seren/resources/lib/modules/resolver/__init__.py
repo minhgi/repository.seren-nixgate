@@ -541,6 +541,8 @@ class Resolver:
         ]
 
         for idx, source in enumerate(sources):
+            if source.get("_doubtful_pack"):
+                continue    # listed last on purpose
             rel = str(source.get('release_title', ''))
             rel = _HASH_TOKEN_RE.sub('', rel).strip()
 

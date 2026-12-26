@@ -650,6 +650,71 @@ def resolve_episode_entry(item_information):
     return entry, entry["anime_episode"]
 
 
+def locate_later_entry(item_information, resolved):
+    """(entry, episode in it, episodes before it, its episode count or 0) when a season 1 episode belongs to a later entry, else None.
+
+    resolved: what resolve_episode_entry returned. When that is the first entry although the number is past its end, the entry the index
+    files under a season the show does not have is used, if episode counts, the next offset and the air date all agree.
+    Only for hiding and picking releases: scrobbling and skip data keep using resolve_episode_entry."""
+    entry, number = resolved
+    info = item_information.get("info") or {}
+    if str(info.get("season")) != "1" or "anime_episode" not in entry:
+        return None
+    offset = int(entry.get("tmdb_offset") or 0)
+    if offset > 0:
+        run = _runs_of([entry.get("anilist_id")]).get(entry.get("anilist_id"))
+        return entry, number, offset, (run[2] or 0) if run else 0
+    from resources.lib.modules.anime.fribb_mapping import unplaced_entries
+    aired = _air_date(info)
+    candidates, limit = unplaced_entries(_show_ids_from_info(info)[1], item_information.get("season_count"))
+    if not candidates or aired is None:
+        return None
+    runs = _runs_of([entry.get("anilist_id")] + [c["anilist_id"] for c in candidates])
+    first = runs.get(entry.get("anilist_id"))
+    if not first or not first[2] or number <= first[2]:
+        return None
+    before = first[2]
+    for candidate in candidates:
+        run = runs.get(candidate["anilist_id"])
+        if not run or not run[2] or (limit and before + run[2] > limit):
+            return None
+        if number <= before + run[2]:
+            found = {**candidate, "anime_episode": number - before}
+            return (found, number - before, before, run[2]) if _air_date_fits(found, aired) else None
+        before += run[2]
+    return None
+
+
+def resolve_scrobble_entry(item_information):
+    """resolve_episode_entry for the Simkl reports: an episode past the end of the show's first entry (one long Trakt / TMDb season)
+    gives the later entry it belongs to. None (the TMDb numbers are sent) when it is past that end and no later entry is confirmed."""
+    resolved = resolve_episode_entry(item_information)
+    if not resolved or "anime_episode" not in resolved[0] or int(resolved[0].get("tmdb_offset") or 0) > 0:
+        return resolved
+    entry, number = resolved
+    info = item_information.get("info") or {}
+    tmdb_id = _show_ids_from_info(info)[1]
+    if not tmdb_id:
+        return resolved
+    from resources.lib.modules.anime import bridge_entries
+    try:
+        state, found = bridge_entries.long_season_entry(tmdb_id, info["season"], info["episode"], bridge_entries.TmdbReader())
+    except Exception as e:
+        g.log(f"Anime long season lookup failed: {type(e).__name__}", "debug")
+        state, found = "later", None
+    if state == "none":
+        return resolved
+    run = _runs_of([entry.get("anilist_id")]).get(entry.get("anilist_id"))
+    end = run[2] if run else 0
+    if state == "ok" and (not end or number > end):   # an episode the first entry holds stays there
+        g.log(f"Anime scrobble entry: S{info['season']}E{info['episode']} -> AniList {found['anilist']} episode {found['number']}", "info")
+        return {"anilist_id": found["anilist"], "mal_id": found["mal"]}, found["number"]
+    if end and number > end:
+        g.log(f"Anime scrobble entry: S{info['season']}E{info['episode']} is past its entry's end, later entry not confirmed", "info")
+        return None
+    return resolved
+
+
 def resolve_search_entry(item_information, show_ids):
     """What the source search should use for an episode that lives in a LATER entry (season / cour) of an anime show.
 

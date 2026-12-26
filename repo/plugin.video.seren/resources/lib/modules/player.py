@@ -1150,7 +1150,7 @@ class SerenPlayer(xbmc.Player):
         (``anime`` + anidb / mal / anilist ids, ``episode.number`` counted inside the entry, no season); None when
         the episode is not a mapped anime episode.  Simkl places TMDb season / episode numbers by TVDB coordinates, so
         S01E49 of Apothecary Diaries (TVDB S4E1, Simkl entry of cour 3, episode 1) is a 404 under the TMDb numbers.
-        The entry comes from ``resolve_episode_entry`` (Fribb offset confirmed by the air date), resolved once.  The entry's
+        The entry comes from ``resolve_scrobble_entry`` (Fribb offset or, for one long season, air dates), resolved once.  The entry's
         Simkl id is NOT sent: Simkl tries it first and Fribb's value is wrong for some rows (the row of Apothecary Diaries
         cour 3 carries the id of cour 4, a 2027 title), while the anime-native ids alone find the right entry."""
         if self.mediatype != "episode":
@@ -1158,9 +1158,9 @@ class SerenPlayer(xbmc.Player):
         if self.simkl_anime_target is None:
             self.simkl_anime_target = False
             try:
-                from resources.lib.modules.anime.anilist_mapping import resolve_episode_entry
+                from resources.lib.modules.anime.anilist_mapping import resolve_scrobble_entry
 
-                resolved = resolve_episode_entry(self.item_information)
+                resolved = resolve_scrobble_entry(self.item_information)
             except Exception:
                 g.log_stacktrace()
                 resolved = None

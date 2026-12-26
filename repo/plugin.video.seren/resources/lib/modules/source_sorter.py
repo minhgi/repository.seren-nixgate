@@ -2,7 +2,7 @@ import re
 
 import xbmcgui
 
-from resources.lib.common.source_utils import get_accepted_resolution_set, is_foreign_release, build_user_language_sets, get_undesirables, is_undesirable
+from resources.lib.common.source_utils import get_accepted_resolution_set, is_foreign_release, build_user_language_sets, get_undesirables, is_undesirable, get_language_sort_tags
 from resources.lib.common.tools import FixedSortPositionObject, is_anime_by_genre
 from resources.lib.modules import release_groups
 from resources.lib.modules import release_memory
@@ -435,6 +435,8 @@ class SourceSorter:
             8: self._get_audio_channels_sort_key,
             9: self._get_seeders_sort_key,
             10: self._get_release_group_sort_key,
+            11: self._get_audio_sort_key,
+            12: self._get_subtitle_sort_key,
         }
 
         self._last_release = None
@@ -458,7 +460,7 @@ class SourceSorter:
                     sort_methods.append((self._get_last_release_name_sort_key, False))
                     has_continuity = True
 
-        for i in range(1, 9):
+        for i in range(1, 11):
             sm = g.get_int_setting(f"general.sortmethod.{i}")
             if sm not in sort_method_settings:
                 sm = 0
@@ -474,6 +476,10 @@ class SourceSorter:
                 reverse = False
             if sort_method_settings[sm] == self._get_hdr_sort_key:
                 self._get_hdr_sort_order()
+            if sort_method_settings[sm] == self._get_audio_sort_key:
+                self._get_audio_sort_order()
+            if sort_method_settings[sm] == self._get_subtitle_sort_key:
+                self._get_subtitle_sort_order()
 
             sort_methods.append((sort_method_settings[sm], reverse))
 
@@ -556,6 +562,23 @@ class SourceSorter:
             hdr_priorities[hdrp] = -i
         self.hdr_priorities = hdr_priorities
 
+    @staticmethod
+    def _language_priorities(category, options, slots):
+        priorities = {}
+        for i in range(1, slots + 1):
+            tag = options.get(g.get_int_setting(f"general.{category}.{i}"))
+            if tag is None:
+                break
+            priorities.setdefault(tag, -i)  # a repeated entry keeps its first (highest) slot
+        return priorities
+
+    def _get_audio_sort_order(self):
+        self.audio_priorities = self._language_priorities(
+            "audiosort", {1: "MULTI-AUDIO", 2: "DUAL-AUDIO", 3: "SUB", 4: "DUB"}, 4)
+
+    def _get_subtitle_sort_order(self):
+        self.subtitle_priorities = self._language_priorities("subtitlesort", {1: "MULTI-SUB"}, 1)
+
     def _get_debrid_sort_order(self):
         """
         Get seren settings for debrid sort priority
@@ -617,7 +640,9 @@ class SourceSorter:
             self._active_sort_methods = rest
 
         sources_list = sorted(sources_list, key=lambda s: s['release_title'])
-        return sorted(sources_list, key=self._get_sort_key_tuple, reverse=True)
+        ranked = sorted(sources_list, key=self._get_sort_key_tuple, reverse=True)
+        # Doubtful packs (a bare show name that may be another season) go below everything else
+        return sorted(ranked, key=lambda s: bool(s.get("_doubtful_pack")))
 
     def _get_sort_key_tuple(self, source):
         return tuple(-sm(source) if reverse else sm(source) for (sm, reverse) in self._active_sort_methods if sm)
@@ -663,6 +688,12 @@ class SourceSorter:
             dvp = self.hdr_priorities.get("DV", -99)
 
         return max(hdrp, dvp)
+
+    def _get_audio_sort_key(self, source):
+        return max((self.audio_priorities.get(t, -99) for t in get_language_sort_tags(source)), default=-99)
+
+    def _get_subtitle_sort_key(self, source):
+        return max((self.subtitle_priorities.get(t, -99) for t in get_language_sort_tags(source)), default=-99)
 
     def _get_last_release_name_sort_key(self, source):
         # 4 same hash, 3 same release apart from episode number/title, 2 same group+quality+source+codec+HDR,

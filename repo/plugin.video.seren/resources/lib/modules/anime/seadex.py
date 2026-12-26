@@ -37,12 +37,12 @@ _inflight = set()
 
 
 def level_enabled():
-    """True when the user has picked the Release Group level (option 10) in any of the eight sort levels.
+    """True when the user has picked the Release Group level (option 10) in any of the ten sort levels.
 
     Local settings only. Without it nothing is fetched and no SeaDex signal is loaded, so SeaDex is never contacted
     for someone who does not use the level."""
     try:
-        return any(g.get_int_setting(f"general.sortmethod.{i}") == 10 for i in range(1, 9))
+        return any(g.get_int_setting(f"general.sortmethod.{i}") == 10 for i in range(1, 11))
     except Exception:
         return False
 

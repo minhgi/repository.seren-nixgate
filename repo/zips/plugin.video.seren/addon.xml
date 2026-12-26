@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.seren" version="3.9.354" name="Seren" provider-name="Nixgates">
+<addon id="plugin.video.seren" version="3.9.361" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -66,7 +66,32 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>            Changelog 3.9.354
+        <news>            Changelog 3.9.361
+[NEW] Sorting Configuration: two new choices, Audio (Dual-Audio, Multi-Audio, Sub, Dub in your own order) and Subtitles (Multi-Sub), and 10 sort levels instead of 8. Your saved order is unchanged.
+
+            Changelog 3.9.360
+[FIX] Cross-Service Sync now copies anime numbered as one long season (Jujutsu Kaisen episodes 25 to 47) to and from Simkl.
+
+            Changelog 3.9.359
+[FIX] Simkl tracking for anime numbered as one long season (Jujutsu Kaisen episodes 25 to 47) now goes to the right season and episode.
+
+            Changelog 3.9.358
+[FIX] Anime numbered as one long season (Jujutsu Kaisen, The Apothecary Diaries, Frieren): packs that hold only the first season are hidden or listed last when you watch a later one, and the right episode is picked inside packs.
+
+
+            Changelog 3.9.357
+[FIX] Anime: the right season's episode is picked inside packs that hold several seasons or spin-offs. Season 1 packs are also recognised when later seasons share the plain name. Packs that name only the show are listed last instead of hidden.
+
+
+            Changelog 3.9.356
+[FIX] Anime: Usenet results of another season, spin-off or film, and packs that hold only the first season, are no longer offered when you watch a later season.
+
+
+            Changelog 3.9.355
+[FIX] Anime: torrents of another season, spin-off or film are no longer offered for the season you are watching.
+
+
+            Changelog 3.9.354
 [FIX] Some shows would not play when the Trakt ID could not be looked up (for example after Trakt did not answer in time). Seren now finds the show by its TMDb number.
 
 

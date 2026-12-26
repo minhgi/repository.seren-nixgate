@@ -2,8 +2,8 @@ from resources.lib.gui.windows.base_window import BaseWindow
 from resources.lib.modules.globals import g
 
 SORT_OPTIONS = {
-    "sortmethod": [30513, 30237, 30252, 30570, 30251, 30571, 30572, 30573, 30575, 30667, 30684],
-    # None, Resolution, Source Type, Debrid Provider, Size, Low Cam Sort, HEVC, DV/HDR, Audio Channels, Seeders, Release Group
+    "sortmethod": [30513, 30237, 30252, 30570, 30251, 30571, 30572, 30573, 30575, 30667, 30684, 31844, 31845],
+    # None, Resolution, Source Type, Debrid Provider, Size, Low Cam Sort, HEVC, DV/HDR, Audio Channels, Seeders, Release Group, Audio, Subtitles
     "none": [],
     "resolution": [],
     "sourcetypesort": [30581, 30249, 30470, 30057, 30058, 30631],
@@ -18,6 +18,10 @@ SORT_OPTIONS = {
     "audiochannels": [],
     "seeders": [],
     "releasegroup": [],
+    "audiosort": [30513, 31846, 31847, 31210, 31211],
+    # None, Multi-Audio, Dual-Audio, Sub, Dub
+    "subtitlesort": [30513, 31848],
+    # None, Multi-Sub
 }
 SORT_METHODS = [
     "none",
@@ -31,6 +35,8 @@ SORT_METHODS = [
     "audiochannels",
     "seeders",
     "releasegroup",
+    "audiosort",
+    "subtitlesort",
 ]
 
 
@@ -42,7 +48,7 @@ class SortSelect(BaseWindow):
     def __init__(self, xml_file, xml_location):
         super().__init__(xml_file, xml_location)
 
-        self.sort_lists = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000]
+        self.sort_lists = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9100, 9200]
 
         self.sort_options = {}
         for key in SORT_OPTIONS:
@@ -61,7 +67,7 @@ class SortSelect(BaseWindow):
                 for idx in range(1, len(self.sort_lists) + 1)
             }
         )
-        self.max_level = 8
+        self.max_level = 10
 
     def onInit(self):
         self._populate_all_lists()
@@ -69,10 +75,10 @@ class SortSelect(BaseWindow):
         super().onInit()
 
     def _populate_all_lists(self):
-        self.max_level = 8
+        self.max_level = 10
         self._reset_properties()
-        for control_id in self.sort_lists:
-            self._populate_list(int(control_id / 1000))
+        for level in range(1, len(self.sort_lists) + 1):
+            self._populate_list(level)
         self.setProperty("max_level", str(self.max_level))
 
     def _reset_properties(self):
@@ -159,6 +165,14 @@ class SortSelect(BaseWindow):
                 self._handle_reverse(int(control_id / 1111))
             elif control_id == 9001:
                 self.close()
+            elif control_id is not None and 9100 <= control_id < 9300:  # rows 9 and 10 (9000/9001 is Close)
+                level, offset = control_id // 100 - 82, control_id % 100
+                if offset == 90:
+                    self._handle_reverse(level)
+                elif 1 <= offset <= 7:
+                    self._cycle_info(level, offset - 1)
+                    self._populate_all_lists()
+                    self.setFocusId(control_id)
             else:
                 self._cycle_info(int(control_id / 1000), (control_id % 1000) - 1)
                 self._populate_all_lists()
