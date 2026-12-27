@@ -70,6 +70,9 @@ class SerenPlayer(xbmc.Player):
         self._playback_marker = ""  # Value this play wrote to the seren.playback Home property (see g.set_playback_marker)
         self._locale_backup = None  # Pre-override Kodi locale snapshot from apply_catalog_locale()
         self.scrobbled = False
+        self.notice_enabled = g.get_bool_setting("scrobble.notice", False)
+        self._notices = None
+        self._notice_muted = False
         self.scrobble_started = False
         self.last_attempted_scrobble_stop = 0
         self.last_attempted_scrobble_pause = 0
@@ -466,7 +469,9 @@ class SerenPlayer(xbmc.Player):
         # Kodi gives the new position in milliseconds. The progress is taken from it before the start guard runs, so a jump
         # to the end (credits skip) is judged at its new position and not at the one before the jump.
         self._apply_seek_position(time / 1000)
+        self._notice_muted = self.scrobble_started  # a skip is not news (a first start is)
         self._trakt_start_watching(re_scrobble=True)
+        self._notice_muted = False
 
     def onPlayBackSeekChapter(self, chapter):
         """
@@ -476,7 +481,9 @@ class SerenPlayer(xbmc.Player):
         :return: None
         :rtype: None
         """
+        self._notice_muted = self.scrobble_started  # a skip is not news (a first start is)
         self._trakt_start_watching(re_scrobble=True)
+        self._notice_muted = False
 
     def onPlayBackResumed(self):
         """
@@ -566,6 +573,130 @@ class SerenPlayer(xbmc.Player):
             elif g.PLAYLIST.size() == g.PLAYLIST.getposition() + 1:
                 self.smart_module.append_next_season()
 
+    @staticmethod
+    def _next_queued():
+        try:
+            from resources.lib.modules import ratePopup
+
+            return ratePopup.next_in_playlist()
+        except Exception:  # the rating popup never gets in the way of playback reporting
+            return False
+
+    def _notice_post(self, service, post, *args, **kwargs):
+        """ Run one scrobble post and hand its answer to the scrobble notice. The post behaves as before, errors included. """
+        response = None
+        try:
+            response = post(*args, **kwargs)
+            return response
+        finally:
+            self._notice(service, response)
+
+    def _notice(self, service, response):
+        if (self._notice_muted and service == "trakt") or not self.item_information:
+            return
+        if not (self.notice_enabled or self._tmdb_notice_on()):  # this add-on's switch is only for its own notice
+            return
+        try:
+            from resources.lib.modules import outbox
+            from resources.lib.modules import scrobbleNotice
+
+            status = getattr(response, "status_code", None)
+            if status == 400 and "RATE_LIMIT" in str(getattr(response, "text", "")):
+                return  # Simkl's 20 s one-scrobble-at-a-time lock: a double fire, not a failure
+            taken = status == 409 or (status is not None and 200 <= status < 300)  # 409: already scrobbled
+            queued = not taken and outbox.saved_recently(service, 15)
+            info = self.item_information["info"]
+            if getattr(self, "_notice_info", None) is None or self._notice_info["info"] is not info:
+                self._notice_info = {"info": info}
+            used = [
+                name
+                for name, on in (
+                    ("trakt", self.trakt_enabled and self.scrobbling_enabled),
+                    ("mdblist", self.mdblist_enabled and self.mdblist_scrobbling_enabled),
+                    ("simkl", self.simkl_enabled and self.simkl_scrobbling_enabled),
+                    ("wetrakr", not self._wetrakr_inert()),
+                )
+                if on
+            ]
+            outcome = "ok" if taken else "queued" if queued else "failed"
+            if self._notice_handover(service, outcome, used):
+                return
+            if self._notices is None:
+                self._notices = scrobbleNotice.Collector(self._notice_show)
+            self._notice_info["title"] = self._notice_title(info)
+            self._notices.add(service, outcome, self._notice_info, used)
+        except Exception as e:
+            g.log(f"ScrobbleNotice: {service} - {type(e).__name__}: {e}", "warning")
+
+    @staticmethod
+    def _notice_title(info):
+        episode = info.get("mediatype") == g.MEDIA_EPISODE
+        title = (info.get("tvshowtitle") if episode else info.get("title")) or "Seren"
+        if episode and info.get("season") and info.get("episode"):
+            title = f"{title} {int(info['season'])}x{int(info['episode']):02d}"
+        return title
+
+    @staticmethod
+    def _tmdb_notice_on():
+        try:
+            import xbmcaddon
+
+            return xbmcaddon.Addon("plugin.video.themoviedb.helper").getSetting("scrobble_notice") == "true"
+        except Exception:
+            return False
+
+    def _notice_handover(self, service, outcome, used):
+        """ TMDb Helper's notice, when on, speaks for both add-ons: give it our result and stay quiet """
+        if not self._tmdb_notice_on():
+            return False
+        data = {"service": service, "outcome": outcome, "used": used, "title": self._notice_title(self.item_information["info"])}
+        xbmc.executeJSONRPC(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "JSONRPC.NotifyAll",
+                                        "params": {"sender": "plugin.video.seren", "message": "scrobble_result", "data": data}}))
+        return True
+
+    def _notice_show(self, context, results, used):
+        """ One corner notice. Nothing is requested here. """
+        try:
+            import xbmcaddon
+
+            from resources.lib.modules import scrobbleNotice
+
+            words = [g.get_language_string(n) for n in (31870, 31871, 31872, 31873)]
+            text = scrobbleNotice.message(results, used, words)
+            if not text:
+                return
+            if scrobbleNotice.repeated(context, text, results):
+                g.log(f"ScrobbleNotice: {context['title']} {results} -> not repeated", "info")
+                return
+            if scrobbleNotice.over_limit(results):
+                g.log(f"ScrobbleNotice: {context['title']} {results} -> failure limit reached", "info")
+                return
+            g.log(f"ScrobbleNotice: {context['title']} {results} -> {text}", "info")
+            scrobbleNotice.show(context["title"], text, xbmcaddon.Addon("plugin.video.seren").getAddonInfo("icon"))
+        except Exception as e:
+            g.log(f"ScrobbleNotice: {type(e).__name__}: {e}", "warning")
+
+    def _report_for_rating(self):
+        """Rating popup: tell Seren's service what was played; it decides whether to ask. Never in the way of the next play."""
+        if not self.playback_started or not self.total_time:
+            return
+        try:
+            info = self.item_information["info"]
+            episode = info.get("mediatype") == g.MEDIA_EPISODE
+            data = {
+                "kind": "episode" if episode else info.get("mediatype"),
+                "tmdb_id": info.get("tmdb_show_id") or info.get("tvshow.tmdb_id") if episode else info.get("tmdb_id"),
+                "season": info.get("season"), "episode": info.get("episode"),
+                "title": info.get("tvshowtitle") if episode else info.get("title"), "name": info.get("title"),
+                "position": self.current_time, "total": self.total_time,
+                "next": getattr(self, "_rate_next", False), "ended": bool(self.playback_ended),
+            }
+            message = {"jsonrpc": "2.0", "id": 1, "method": "JSONRPC.NotifyAll",
+                       "params": {"sender": "plugin.video.seren", "message": "rate_done", "data": data}}
+            xbmc.executeJSONRPC(json.dumps(message))
+        except Exception as e:
+            g.log(f"RatePopup: play not reported - {type(e).__name__}: {e}", "warning")
+
     def _end_playback(self):
         if self._end_playback_done:
             return
@@ -574,6 +705,7 @@ class SerenPlayer(xbmc.Player):
 
         bridgeHold.set_hold("Seren.Quiet", bridgeHold.QUIET)  # Cross-Service Sync waits a moment after a video stops
         g.clear_playback_marker(self._playback_marker)
+        self._report_for_rating()
         locale_playback.restore_catalog_locale(self._locale_backup)
         self._handle_bookmark()
         self._trakt_stop_watching()
@@ -581,6 +713,8 @@ class SerenPlayer(xbmc.Player):
         self._simkl_stop_watching()
         self._wetrakr_stop_watching()
         self._trakt_mark_playing_item_watched()
+        if self._notices:
+            self._notices.flush()
         from resources.lib.modules.bridgeTrigger import request_run
 
         request_run()  # progress / watched state changed: the cross-service sync runs shortly (crosssync.dynamic)
@@ -809,7 +943,7 @@ class SerenPlayer(xbmc.Player):
         try:
             post_data = self._build_trakt_object(offset=offset)
 
-            self._trakt_api.post("scrobble/start", post_data)
+            self._notice_post("trakt", self._trakt_api.post, "scrobble/start", post_data)
         except Exception:
             g.log_stacktrace()
         self.scrobble_started = True
@@ -830,7 +964,7 @@ class SerenPlayer(xbmc.Player):
                 return
             post_data["progress"] = max(post_data["progress"], 80)
             try:
-                scrobble_response = self._trakt_api.post("scrobble/stop", post_data)
+                scrobble_response = self._notice_post("trakt", self._trakt_api.post, "scrobble/stop", post_data)
             except Exception:
                 g.log_stacktrace()
                 return
@@ -857,7 +991,7 @@ class SerenPlayer(xbmc.Player):
             if (pause_time := time.time() - self.last_attempted_scrobble_pause) < 5:
                 g.log(f"Trakt scrobble/pause repeat called: {pause_time}s", "warning")
             try:
-                scrobble_response = self._trakt_api.post("scrobble/pause", post_data)
+                scrobble_response = self._notice_post("trakt", self._trakt_api.post, "scrobble/pause", post_data)
             except Exception:
                 g.log_stacktrace()
                 return
@@ -953,7 +1087,7 @@ class SerenPlayer(xbmc.Player):
         post_data = self._build_mdblist_object()
         if post_data is not None and time.time() - self.last_attempted_mdblist_start >= 5:
             try:
-                self._mdblist_api.post("scrobble/start", post_data)
+                self._notice_post("mdblist", self._mdblist_api.post, "scrobble/start", post_data)
             except Exception:
                 g.log_stacktrace()
             finally:
@@ -979,7 +1113,7 @@ class SerenPlayer(xbmc.Player):
                 return
             post_data["progress"] = max(post_data["progress"], 80)
             try:
-                response = self._mdblist_api.post("scrobble/stop", post_data)
+                response = self._notice_post("mdblist", self._mdblist_api.post, "scrobble/stop", post_data)
             except Exception:
                 g.log_stacktrace()
                 return
@@ -1003,7 +1137,7 @@ class SerenPlayer(xbmc.Player):
             if (pause_time := time.time() - self.last_attempted_mdblist_pause) < 5:
                 g.log(f"MDBList scrobble/pause repeat called: {pause_time}s", "warning")
             try:
-                response = self._mdblist_api.post("scrobble/pause", post_data)
+                response = self._notice_post("mdblist", self._mdblist_api.post, "scrobble/pause", post_data)
             except Exception:
                 g.log_stacktrace()
                 return
@@ -1079,7 +1213,7 @@ class SerenPlayer(xbmc.Player):
         post_data = self._build_simkl_object()
         if post_data is not None:
             try:
-                self._simkl_post_scrobble("scrobble/start", post_data)
+                self._notice_post("simkl", self._simkl_post_scrobble, "scrobble/start", post_data)
             except Exception:
                 g.log_stacktrace()
         # Set even on failure/missing-metadata so the keep_alive loop doesn't
@@ -1108,7 +1242,7 @@ class SerenPlayer(xbmc.Player):
                 # fallback when Simkl does not know the entry
                 # (one play however many shapes it is tried in: if a request limit stops them, one saved mark is kept, modules/outbox.py)
                 with self._simkl_play_context():
-                    response = self._simkl_post_scrobble("scrobble/stop", post_data, retry_other_ids=True)
+                    response = self._notice_post("simkl", self._simkl_post_scrobble, "scrobble/stop", post_data, retry_other_ids=True)
             except Exception:
                 g.log_stacktrace()
                 return
@@ -1136,7 +1270,7 @@ class SerenPlayer(xbmc.Player):
             if (pause_time := time.time() - self.last_attempted_simkl_pause) < 5:
                 g.log(f"Simkl scrobble/pause repeat called: {pause_time}s", "warning")
             try:
-                response = self._simkl_post_scrobble("scrobble/pause", post_data)
+                response = self._notice_post("simkl", self._simkl_post_scrobble, "scrobble/pause", post_data)
             except Exception:
                 g.log_stacktrace()
                 return
@@ -1377,7 +1511,7 @@ class SerenPlayer(xbmc.Player):
                 finally:
                     self.wetrakr_scrobble_started = True
                 if payload is not None:
-                    self._wetrakr_post("start", payload)
+                    self._notice_post("wetrakr", self._wetrakr_post, "start", payload)
         except Exception:
             self.wetrakr_scrobble_started = True
             g.log_stacktrace()  # a WeTrakr problem must never reach Trakt's mark-watched, the bridge or the keep-alive loop
@@ -1397,7 +1531,7 @@ class SerenPlayer(xbmc.Player):
                     return
                 payload = self._build_wetrakr_object()
                 if payload is not None:
-                    result = (payload, self._wetrakr_post("pause", payload))
+                    result = (payload, self._notice_post("wetrakr", self._wetrakr_post, "pause", payload))
         except Exception:
             g.log_stacktrace()
         if result:  # after the lock: a database retry must never hold up the ordering of start / pause / stop
@@ -1416,7 +1550,7 @@ class SerenPlayer(xbmc.Player):
                     return  # nothing was played, the start never went out, or the play ended inside "Ignore seconds at start"
                 payload = self._build_wetrakr_object()
                 if payload is not None:
-                    result = (payload, self._wetrakr_post("stop", payload))
+                    result = (payload, self._notice_post("wetrakr", self._wetrakr_post, "stop", payload))
         except Exception:
             self.wetrakr_stopped = True
             g.log_stacktrace()
@@ -1477,6 +1611,7 @@ class SerenPlayer(xbmc.Player):
 
         while not g.wait_for_abort(0.5) and self._is_file_playing():  # This order is correct! Wait then check.
             self._update_progress()
+            self._rate_next = self._next_queued()  # at the end Kodi may already have moved the playlist on
 
             if not self.scrobble_started:
                 self._trakt_start_watching()

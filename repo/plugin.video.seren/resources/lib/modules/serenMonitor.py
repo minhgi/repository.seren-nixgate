@@ -1,3 +1,4 @@
+import json
 import time
 
 import xbmc
@@ -56,7 +57,14 @@ class SerenMonitor(xbmc.Monitor):
         g.trigger_widget_refresh(if_playing=False, bridge=False)  # a settings change is not a change of the user's data
 
     def onNotification(self, sender, method, data):
-        if method == "System.OnWake":
+        if method == "Other.rate_done":
+            watch = getattr(self, "rate_watch", None)
+            if watch and sender == "plugin.video.seren":
+                try:
+                    watch.done(json.loads(data))
+                except Exception as e:
+                    g.log(f"RatePopup: {type(e).__name__}: {e}", "warning")
+        elif method == "System.OnWake":
             g.log("System.OnWake notification received", "info")
             if not g.wait_for_abort(ONWAKE_NETWORK_UP_DELAY):  # Sleep for 5 seconds to make sure network is up
                 if g.PLATFORM == "android":

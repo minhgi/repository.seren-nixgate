@@ -98,6 +98,13 @@ try:
     xbmcgui.Window(10000).setProperty('seren.service.ready', g.VERSION)
     xbmc.executebuiltin('RunPlugin("plugin://plugin.video.seren/?action=longLifeServiceManager")')
 
+    try:  # rating popup: the monitor hands it the finished plays
+        from resources.lib.modules.rateWatch import RateWatch
+
+        monitor.rate_watch = RateWatch()
+    except Exception as e:
+        g.log(f"RatePopup: not available - {type(e).__name__}: {e}", "warning")
+
     do_update_news()
     validate_timezone_detected()
     recover_orphaned_locale_override()
@@ -165,6 +172,8 @@ try:
         if g.wait_for_abort(60 * randint(13, 17)):
             break
 finally:
+    if getattr(monitor, "rate_watch", None):
+        monitor.rate_watch.close()
     try:
         bridge_trigger.stop()
         bridge_trigger.join(5)

@@ -1914,6 +1914,47 @@
 					<control type="spinner" format="string"/>
 				</setting>
 			</group>
+			<group id="11" label="31868">
+			    <setting id="scrobble.notice" type="boolean" label="31868" help="31869">
+			        <level>0</level>
+			        <default>false</default>
+			        <control type="toggle"/>
+			    </setting>
+			</group>
+			<group id="10" label="31858">
+				<setting id="rating.popup" type="boolean" label="31858" help="31863">
+					<level>0</level>
+					<default>false</default>
+					<control type="toggle"/>
+				</setting>
+				<setting id="rating.popupMinimum" type="integer" label="31859" help="31864" parent="rating.popup">
+					<level>0</level>
+					<default>80</default>
+					<constraints>
+						<minimum>50</minimum>
+						<step>5</step>
+						<maximum>100</maximum>
+					</constraints>
+					<dependencies>
+						<dependency type="visible">
+							<condition operator="is" setting="rating.popup">true</condition>
+						</dependency>
+					</dependencies>
+					<control type="slider" format="integer">
+						<popup>false</popup>
+					</control>
+				</setting>
+				<setting id="rating.popupHold" type="boolean" label="31865" help="31866">
+					<level>0</level>
+					<default>false</default>
+					<dependencies>
+						<dependency type="visible">
+							<condition operator="is" setting="rating.popup">true</condition>
+						</dependency>
+					</dependencies>
+					<control type="toggle"/>
+				</setting>
+			</group>
 			<group id="6" label="31509">
 				<setting id="moviecalendar.enabled" type="boolean" label="31510" help="31511">
 					<level>0</level>

@@ -9,6 +9,8 @@ This is a personal fork. It is not the official Seren and is not in Kodi's offic
 - **Watch services:** Trakt, MDBList, Simkl and WeTrakr, each optional, with scrobbling, lists, calendars and context-menu managers.
 - **Cross-Service Sync:** copies activity between the watch services (off by default).
 - **Watched Episodes:** tick several episodes in a context menu and mark them watched at once (Trakt, MDBList, Simkl, WeTrakr).
+- **Rating popup:** rate a movie or episode on your watch services after watching, between episodes or when you stop (off by default).
+- **Scrobble notification:** a short notice on scrobble that names a service that failed (off by default).
 - **Sign-in with QR codes** for the watch services.
 - **Daily request limits:** a notice when a service pauses requests, and changes for MDBList, Simkl and WeTrakr made meanwhile can be saved and sent later (the setting is off by default; Trakt changes are not saved).
 

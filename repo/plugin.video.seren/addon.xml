@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.seren" version="3.9.370" name="Seren" provider-name="Nixgates">
+<addon id="plugin.video.seren" version="3.9.375" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -66,7 +66,16 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>            Changelog 3.9.370
+        <news>            Changelog 3.9.373
+[NEW] Optional notification on scrobble, as the Trakt add-on has (off by default).
+
+            Changelog 3.9.372
+[CHANGE] The rating popup is off on a new install.
+
+            Changelog 3.9.371
+[NEW] Asks you to rate a movie or episode after watching it, optionally while the next one starts.
+
+            Changelog 3.9.370
 [CHANGE] Clear All Cache removes pinned releases again.
 
             Changelog 3.9.369

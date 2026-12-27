@@ -1,3 +1,19 @@
+[B]3.9.375[/B]
+[CHANGE] The rating popup is now shown between videos by default; the second switch is "Hold rating questions until I stop watching" (off).
+
+[B]3.9.374[/B]
+[FIX] With Seren's scrobble notification off and TMDb Helper's on, Seren's results (Trakt included) now reach TMDb Helper's notice.
+
+[B]3.9.373[/B]
+[NEW] "Show a notification on scrobble" (off by default): on start, pause, resume and stop; names a watch service that failed (at most 3 failure notices per Kodi session).
+
+[B]3.9.372[/B]
+[CHANGE] The rating popup is off on a new install.
+
+[B]3.9.371[/B]
+[NEW] Asks you to rate a movie or episode after watching it (Settings, watch services).
+[NEW] Optionally shows that popup while the next video starts (off by default).
+
 [B]3.9.370[/B]
 [CHANGE] Clear All Cache removes pinned releases again.
 
