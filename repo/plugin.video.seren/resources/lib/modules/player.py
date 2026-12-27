@@ -64,6 +64,7 @@ class SerenPlayer(xbmc.Player):
         self.playback_stopped = False
         self.stop_event_received = False  # Set by onPlayBackStopped regardless of playback_started
         self._end_playback_done = False  # Guard: prevents double-execution of _end_playback()
+        self._rate_reported = False  # the rating popup is told once per play
         self._cleanup_token = f"{id(self)}-{time.time()}"  # identifies this playback's smart-delete claim
         self._cleanup_claimed = False  # True once this playback took the pending smart-delete record
         self._claimed_cleanup = None  # The smart-delete record this playback owns (or None)
@@ -678,8 +679,9 @@ class SerenPlayer(xbmc.Player):
 
     def _report_for_rating(self):
         """Rating popup: tell Seren's service what was played; it decides whether to ask. Never in the way of the next play."""
-        if not self.playback_started or not self.total_time:
+        if self._rate_reported or not self.playback_started or not self.total_time:
             return
+        self._rate_reported = True
         try:
             info = self.item_information["info"]
             episode = info.get("mediatype") == g.MEDIA_EPISODE
@@ -689,7 +691,8 @@ class SerenPlayer(xbmc.Player):
                 "season": info.get("season"), "episode": info.get("episode"),
                 "title": info.get("tvshowtitle") if episode else info.get("title"), "name": info.get("title"),
                 "position": self.current_time, "total": self.total_time,
-                "next": getattr(self, "_rate_next", False), "ended": bool(self.playback_ended),
+                "next": getattr(self, "_rate_next", False), "year": info.get("year"),
+                "ended": bool(self.playback_ended) or self.total_time - self.current_time < 10,
             }
             message = {"jsonrpc": "2.0", "id": 1, "method": "JSONRPC.NotifyAll",
                        "params": {"sender": "plugin.video.seren", "message": "rate_done", "data": data}}
@@ -1657,6 +1660,9 @@ class SerenPlayer(xbmc.Player):
             if self.dialogs_enabled and not self.dialogs_triggered and time_left <= self.playing_next_time:
                 xbmc.executebuiltin('RunPlugin("plugin://plugin.video.seren/?action=runPlayerDialogs")')
                 self.dialogs_triggered = True
+
+        if not self.playback_error:
+            self._report_for_rating()  # at once: Kodi's callbacks wait for the next playlist item to be resolved
 
         if not self._playback_has_stopped():
             # Kodi fires onPlayBackStopped/onPlayBackEnded asynchronously — wait up to 2s

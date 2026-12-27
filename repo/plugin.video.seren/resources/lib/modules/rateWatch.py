@@ -4,12 +4,14 @@ Helper has not claimed. The queue and the dialog are in ratePopup.py."""
 import json
 
 import xbmc
+import xbmcaddon
 import xbmcgui
 
 from resources.lib.modules import ratePopup
 from resources.lib.modules.globals import g
 
 STR_HEADING, STR_SENT, STR_FAILED, STR_HEADING_EPISODE = 31860, 31861, 31862, 31867
+STR_ALREADY, STR_SAME, STR_CURRENT = 31874, 31875, 31878
 SERVICES = ("trakt", "mdblist", "wetrakr", "simkl")
 NAMES = {"trakt": "Trakt", "mdblist": "MDBList", "wetrakr": "WeTrakr", "simkl": "Simkl"}
 
@@ -41,9 +43,15 @@ def services(kind):
     return [s for s in SERVICES if s in found and not (s == "simkl" and kind != "movie")]
 
 
-def is_rated(item):
-    """Trakt's and WeTrakr's saved ratings. MDBList and Simkl ratings are not kept by Seren."""
-    found = services(item["kind"])
+def rated(item):
+    """{service: 1-10} from Trakt's and WeTrakr's saved ratings. MDBList and Simkl ratings are not kept by Seren."""
+    found, values = services(item["kind"]), {}
+
+    def keep(service, value):
+        value = int(float(value or 0) + 0.5)
+        if value >= 1:
+            values[service] = min(value, 10)
+
     try:
         if "trakt" in found:
             from resources.lib.database.trakt_sync import TraktSyncDatabase
@@ -54,16 +62,39 @@ def is_rated(item):
                 row = TraktSyncDatabase().fetchone(
                     "SELECT e.user_rating AS user_rating FROM episodes e JOIN shows s ON e.trakt_show_id = s.trakt_id "
                     "WHERE s.tmdb_id=? AND e.season=? AND e.number=?", (item["tmdb_id"], item["season"], item["episode"]))
-            if row and row["user_rating"]:
-                return True
+            keep("trakt", row and row["user_rating"])
         if "wetrakr" in found:
             from resources.lib.database.wetrakr_sync import WeTrakrSyncDatabase
 
-            if WeTrakrSyncDatabase().get_rating(item["kind"], item["tmdb_id"], item["season"], item["episode"]):
-                return True
+            keep("wetrakr", WeTrakrSyncDatabase().get_rating(item["kind"], item["tmdb_id"], item["season"], item["episode"]))
     except Exception as exc:
         log(f"RatePopup: saved rating not read - {type(exc).__name__}: {exc}")
-    return False
+    return values
+
+
+def notice(item, kind, service):
+    """The Trakt add-on's rating notices, with the service that applies."""
+    if kind == "problem":
+        from resources.lib.modules import outbox
+
+        if service and outbox.saved_recently(service):  # the request limit notice already said so
+            return
+    number = {"sent": STR_SENT, "problem": STR_FAILED, "already": STR_ALREADY, "same": STR_SAME}[kind]
+    xbmcgui.Dialog().notification(
+        g.get_language_string(number).format(NAMES.get(service, "Seren")), ratePopup.item_name(item),
+        xbmcaddon.Addon().getAddonInfo("icon"), 5000, sound=not g.disable_notification_sound)
+
+
+def save_trakt_rating(item, rating):
+    """Into the local copy at once, so the next popup shows the new value before a sync."""
+    from resources.lib.database.trakt_sync import TraktSyncDatabase
+
+    if item["kind"] == "movie":
+        TraktSyncDatabase().execute_sql("UPDATE movies SET user_rating=? WHERE tmdb_id=?", (rating, item["tmdb_id"]))
+    else:
+        TraktSyncDatabase().execute_sql(
+            "UPDATE episodes SET user_rating=? WHERE season=? AND number=? AND trakt_show_id IN "
+            "(SELECT trakt_id FROM shows WHERE tmdb_id=?)", (rating, item["season"], item["episode"], item["tmdb_id"]))
 
 
 def info_of(item):
@@ -88,7 +119,13 @@ def _post(service, item, rating):
     if service == "trakt":
         from resources.lib.indexers.trakt import TraktAPI
 
-        return taken(TraktAPI().post("sync/ratings", body))
+        done = taken(TraktAPI().post("sync/ratings", body))
+        if done:
+            try:
+                save_trakt_rating(item, rating)
+            except Exception as exc:
+                log(f"RatePopup: rating not saved locally - {type(exc).__name__}: {exc}")
+        return done
     if service == "mdblist":
         from resources.lib.indexers.mdblist import MDBListAPI
 
@@ -140,26 +177,33 @@ def mirror(source, item, rating):
 
 def send(item, rating):
     source = primary_service(item)
+    known = item.get("rated") or {}
+    if source in known and all(v == rating for v in known.values()):
+        log(f"RatePopup: {item['key']} already has the rating {rating}")
+        notice(item, "same", source)
+        return
     if xbmcgui.Window(10000).getProperty(ratePopup.DRYRUN):
         log(f"RatePopup: DRY RUN - {item['key']} rating {rating} would go to {source}; body {json.dumps(payload(item, rating))}")
+        notice(item, "sent", source)
         return
     done = bool(source) and _post(source, item, rating)
     log(f"RatePopup: {item['key']} rating {rating} {'sent' if done else 'NOT sent'} ({source})")
     if done:
         mirror(source, item, rating)
-    if not xbmc.getCondVisibility("Window.IsActive(fullscreenvideo)"):
-        text = g.get_language_string(STR_SENT if done else STR_FAILED).format(rating, NAMES.get(source, ""))
-        g.notification(item["title"], text, time=3000)
+    notice(item, "sent" if done else "problem", source)
 
 
 class RateWatch:
     def __init__(self):
-        self.runner = ratePopup.RateRunner(self.ask, is_rated, send, log)
+        self.runner = ratePopup.RateRunner(
+            self.ask, rated, send, log, lambda: g.get_bool_setting("rating.popupRerate", False), notice)
 
     def ask(self, item, subline, during):
         heading = g.get_language_string(STR_HEADING if item["kind"] == "movie" else STR_HEADING_EPISODE)
         line = "   ".join(p for p in (item["title"], subline) if p)
-        return ratePopup.show_dialog(g.ADDON_DATA_PATH, "Default", heading, line, during)
+        current = next(iter(item.get("rated", {}).values()), 0)
+        return ratePopup.show_dialog(
+            g.ADDON_DATA_PATH, "Default", heading, line, during, current, g.get_language_string(STR_CURRENT))
 
     def done(self, data):
         """data: what player.py reported - kind, tmdb_id, season, episode, title, name, position, total, next, ended"""
@@ -182,7 +226,7 @@ class RateWatch:
                 item = {
                     "key": key, "kind": data["kind"], "tmdb_id": int(data["tmdb_id"]),
                     "season": int(data["season"]) if episode else None, "episode": int(data["episode"]) if episode else None,
-                    "title": data.get("title") or "",
+                    "title": data.get("title") or "", "name": data.get("name"), "year": data.get("year"),
                 }
                 if episode:
                     item["subline"] = f"{item['season']}x{item['episode']:02d}  {data.get('name') or ''}"

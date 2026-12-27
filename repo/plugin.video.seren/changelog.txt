@@ -1,3 +1,8 @@
+[B]3.9.376[/B]
+[CHANGE] The rating popup opens as soon as a video ends.
+[NEW] Allow re-rating of media (off by default).
+[CHANGE] Rating notices use the Trakt add-on's wording, and show during video.
+
 [B]3.9.375[/B]
 [CHANGE] The rating popup is now shown between videos by default; the second switch is "Hold rating questions until I stop watching" (off).
 

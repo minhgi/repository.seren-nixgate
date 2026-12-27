@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.375" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.376" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -204,7 +204,12 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>            Changelog 3.9.373
+        <news>            Changelog 3.9.376
+[CHANGE] The rating popup opens as soon as a video ends.
+[NEW] Allow re-rating of media (off by default).
+[CHANGE] Rating notices use the Trakt add-on's wording.
+
+            Changelog 3.9.373
 [NEW] Optional notification on scrobble, as the Trakt add-on has (off by default).
 
             Changelog 3.9.372

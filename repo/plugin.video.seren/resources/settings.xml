@@ -1944,6 +1944,16 @@
 						<popup>false</popup>
 					</control>
 				</setting>
+				<setting id="rating.popupRerate" type="boolean" label="31876" help="31877">
+					<level>0</level>
+					<default>false</default>
+					<dependencies>
+						<dependency type="visible">
+							<condition operator="is" setting="rating.popup">true</condition>
+						</dependency>
+					</dependencies>
+					<control type="toggle"/>
+				</setting>
 				<setting id="rating.popupHold" type="boolean" label="31865" help="31866">
 					<level>0</level>
 					<default>false</default>
