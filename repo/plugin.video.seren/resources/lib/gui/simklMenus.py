@@ -163,7 +163,7 @@ class Menus:
         self.list_builder.show_list_builder(trakt_list, no_paging=True, hide_watched=False)
 
     def _status_tmdb_ids(self, status):
-        page = self.simkl_api.get_json(f"sync/all-items/shows/{status}")
+        page = self.simkl_api.get_list(f"sync/all-items/shows/{status}", g.PAGE)
         if not isinstance(page, dict):
             return []
         ids = []
@@ -230,8 +230,8 @@ class Menus:
         included."""
         from resources.lib.modules import service_episode_window as window
 
-        page = self.simkl_api.get_json(
-            "sync/all-items/shows", extended="full", include_all_episodes="yes", episode_watched_at="yes"
+        page = self.simkl_api.get_list(
+            "sync/all-items/shows", g.PAGE, extended="full", include_all_episodes="yes", episode_watched_at="yes"
         )
         watched = []
         for entry in (page or {}).get("shows") or []:
@@ -381,7 +381,7 @@ class Menus:
         Trakt match, so a full raw slice can render short. has_more instead reflects
         whether unsliced candidates remain past this page, independent of how many
         of this page's candidates actually resolved."""
-        page = self.simkl_api.get_json(f"sync/all-items/movies/{status}")
+        page = self.simkl_api.get_list(f"sync/all-items/movies/{status}", g.PAGE)
         if page is None:
             g.cancel_directory()
             return
@@ -426,7 +426,7 @@ class Menus:
         why the default page_limit heuristic isn't reliable here (confirmed live:
         Completed Shows rendered 1 item but still showed a Next Page that led to a
         genuinely empty page, before this was added)."""
-        page = self.simkl_api.get_json(f"sync/all-items/shows/{status}")
+        page = self.simkl_api.get_list(f"sync/all-items/shows/{status}", g.PAGE)
         if page is None:
             g.cancel_directory()
             return

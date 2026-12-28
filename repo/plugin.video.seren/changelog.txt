@@ -1,3 +1,6 @@
+[B]3.9.377[/B]
+[CHANGE] Simkl lists: going to the next page no longer asks Simkl for the whole list again (kept up to 10 minutes).
+
 [B]3.9.376[/B]
 [CHANGE] The rating popup opens as soon as a video ends.
 [NEW] Allow re-rating of media (off by default).

@@ -10,7 +10,7 @@ import xbmcgui
 from resources.lib.common import tools
 from resources.lib.indexers.apibase import ApiBase
 from resources.lib.modules.exceptions import LockTimeout, UnexpectedResponse
-from resources.lib.modules import account_rows, api_limit
+from resources.lib.modules import account_rows, api_limit, simkl_pages
 from resources.lib.modules.global_lock import GlobalLock
 from resources.lib.modules.globals import g
 
@@ -159,6 +159,7 @@ class SimklAPI(ApiBase):
         self.token_expires = 0
         self.username = None
         self.account_id = None
+        simkl_pages.note_change(self._saved_pages_folder())
         xbmcgui.Dialog().ok(g.ADDON_NAME, g.get_language_string(31072))
 
     def _revoke_v2_on_server(self):
@@ -445,6 +446,31 @@ class SimklAPI(ApiBase):
             timeout=timeout,
         )
 
+    @staticmethod
+    def _saved_pages_folder():
+        """Where the list answers kept for later pages are (modules/simkl_pages.py)."""
+        return tools.translate_path(f"special://profile/addon_data/{g.ADDON_ID}/simkl_pages")
+
+    def get_list(self, url, page, **params):
+        """
+        get_json for a list view: page 2 onwards uses the answer kept from the last 10 minutes.
+        Not for anything that writes from what it reads.
+        :return: JSON response, or None on failure
+        """
+
+        def _fetch():
+            try:
+                response = self.get(url, **dict(params))
+            except Exception as e:
+                g.log(f"Failed to contact Simkl: {e}", "error")
+                return None
+            return response.content if response is not None and response.status_code == 200 else None
+
+        key = f"{url}?{parse.urlencode(sorted(params.items()))}" if params else url
+        return simkl_pages.read(
+            self._saved_pages_folder(), simkl_pages.who(self.refresh_token), key, page, _fetch, lambda m: g.log(m, "info")
+        )
+
     def get_json(self, url, **params):
         """
         Performs a GET request to specified endpoint and returns JSON response
@@ -498,13 +524,20 @@ class SimklAPI(ApiBase):
         """
         timeout = params.pop("timeout", 10)
         params.update(self._default_params())
-        return self.session.post(
-            parse.urljoin(self.ApiUrl, url),
-            json=data,
-            params=params,
-            headers=self._get_headers(),
-            timeout=timeout,
-        )
+        response = None
+        try:
+            response = self.session.post(
+                parse.urljoin(self.ApiUrl, url),
+                json=data,
+                params=params,
+                headers=self._get_headers(),
+                timeout=timeout,
+            )
+            return response
+        finally:
+            # A change: the list answers kept for later pages are old now (not when Simkl refused it for too many requests)
+            if getattr(response, "status_code", None) != 429:
+                simkl_pages.note_change(self._saved_pages_folder())
 
     def post_json(self, url, data=None, **params):
         """
@@ -540,12 +573,19 @@ class SimklAPI(ApiBase):
         """
         timeout = params.pop("timeout", 10)
         params.update(self._default_params())
-        return self.session.delete(
-            parse.urljoin(self.ApiUrl, url),
-            params=params,
-            headers=self._get_headers(),
-            timeout=timeout,
-        )
+        response = None
+        try:
+            response = self.session.delete(
+                parse.urljoin(self.ApiUrl, url),
+                params=params,
+                headers=self._get_headers(),
+                timeout=timeout,
+            )
+            return response
+        finally:
+            # A change: the list answers kept for later pages are old now (not when Simkl refused it for too many requests)
+            if getattr(response, "status_code", None) != 429:
+                simkl_pages.note_change(self._saved_pages_folder())
 
     def account_info_to_dialog(self):
         """
