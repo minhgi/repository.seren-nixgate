@@ -11,7 +11,7 @@ import xbmcgui
 from resources.lib.common import tools
 from resources.lib.modules.exceptions import LockTimeout
 from resources.lib.modules.global_lock import GlobalLock
-from resources.lib.modules import api_limit
+from resources.lib.modules import account_rows, account_window, api_limit
 from resources.lib.modules.globals import g
 
 # WeTrakr hands its app key (client ID) to the developer of each app. This one belongs to Minh's WeTrakr developer app (the same one
@@ -603,37 +603,32 @@ class WeTrakrAPI:
         self.save_username()
 
     def account_info_to_dialog(self):
-        """Shows the signed-in WeTrakr account (username, user id, plan, member since, sign-in) in a select dialog; mirrors Simkl's"""
-        title = f"{g.ADDON_NAME}: WeTrakr Account"
+        """Shows the signed-in WeTrakr account. The rows and their order are those of the other three account windows (account_rows)."""
         saved_user = g.get_setting(USERNAME_KEY, "")
+        who = ""
+
+        def _login():
+            return account_rows.login(self._stored_login()[2])
+
+        def _offline(reason):
+            account_window.offline("WeTrakr Account", "wetrakr", who, reason, saved_user, _login())
+
         try:
             if not self.is_authorized:
                 xbmcgui.Dialog().ok(g.ADDON_NAME, "WeTrakr: Not authorized - authorize from settings.")
                 return
-            profile = self.get_profile() or {}
-            info = profile.get("info") or {}
-            items = [f"Username:  {info.get('username') or saved_user or 'N/A'}"]
-            if profile.get("id"):
-                items.append(f"User ID:  {profile['id']}")
-            if profile.get("plan"):
-                plan = str(profile["plan"])
-                items.append(f"Plan:  {plan.upper() if len(plan) <= 3 else plan.capitalize()}")
-            if profile.get("joined_at"):
-                items.append(f"Joined:  {str(profile['joined_at'])[:19].replace('T', ' ').replace('Z', '')}")
-            if g.get_setting(STATUS_KEY, ""):
-                items.append(f"Sign-in:  {g.get_setting(STATUS_KEY)}")
-            online = self.get_json("/sync/last_activities") is not None
-            paused = "" if online else api_limit.paused_text("wetrakr")
-            if online:
-                items.append("Status:  Online")
-            elif paused:
-                items.append(f"Status:  {paused}")
-            else:
-                items.append("Status:  Offline (WeTrakr unreachable or the sign-in was rejected)")
-            xbmcgui.Dialog().select(title, items)
+            who = account_window.who(self._user_id(self.access_token))
+            status, values = account_rows.wetrakr_read(self)
+            who = account_window.who(self._user_id(self.access_token))
+            if status != 200:
+                _offline("WeTrakr unreachable or the sign-in was rejected")
+                return
+            values["username"] = values.get("username") or saved_user
+            values["login"] = _login()
+            account_window.show("WeTrakr Account", "wetrakr", who, values)
         except Exception as e:
-            g.log(f"WeTrakr account_info_to_dialog error: {type(e).__name__}: {e}", "error")
-            xbmcgui.Dialog().select(title, ([f"Username:  {saved_user}"] if saved_user else []) + ["Status:  Offline (WeTrakr unreachable)"])
+            g.log(f"WeTrakr account_info_to_dialog error: {type(e).__name__}", "error")
+            _offline("WeTrakr unreachable")
 
     # endregion
 

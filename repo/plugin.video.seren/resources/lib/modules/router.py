@@ -286,7 +286,6 @@ _ROUTE_TABLE = {
     "releaseGroupsUpdate":  _func("resources.lib.modules.release_groups_sync", "update_now_action"),
     "cleanInstall":        _func("resources.lib.common.maintenance", "wipe_install"),
     "premiumizeCleanup":    _func("resources.lib.common.maintenance", "premiumize_transfer_cleanup"),
-    "toggleLanguageInvoker": _func("resources.lib.common.maintenance", "toggle_reuselanguageinvoker"),
     "longLifeServiceManager": _call("resources.lib.modules.providers.service_manager", "ProvidersServiceManager", "run_long_life_manager"),
 
     # --- Backup / Restore ---
@@ -313,6 +312,14 @@ _ROUTE_TABLE = {
 # ---------------------------------------------------------------------------
 # Main dispatch function
 # ---------------------------------------------------------------------------
+
+def _reopen_watch_account(marker, signed_in_row, authorize_row):
+    """
+    Reopen the Watch Accounts settings on a row the dialog shows: signed_in_row while the service's marker setting holds a
+    value (the settings show Account Info and Revoke then), else its Authorize row.
+    """
+    g.open_addon_settings(3, signed_in_row if g.get_setting(marker) else authorize_row)
+
 
 def dispatch(params):
     url = params.get("url")
@@ -445,73 +452,73 @@ def dispatch(params):
         from resources.lib.indexers import trakt
 
         trakt.TraktAPI().auth()
-        g.open_addon_settings(3, 5)
+        _reopen_watch_account("trakt.username", 9, 5)
 
     elif action == "revokeTrakt":
         from resources.lib.indexers import trakt
 
         trakt.TraktAPI().revoke_auth()
-        g.open_addon_settings(3, 10)
+        _reopen_watch_account("trakt.username", 10, 5)
 
     elif action == "traktAccountInfo":
         from resources.lib.indexers import trakt
 
         trakt.TraktAPI().account_info_to_dialog()
-        g.open_addon_settings(3, 9)
+        _reopen_watch_account("trakt.username", 9, 5)
 
     elif action == "authMDBList":
         from resources.lib.indexers import mdblist
 
         mdblist.MDBListAPI().authorize()
-        g.open_addon_settings(3, 15)
+        _reopen_watch_account("mdblist.username", 19, 15)
 
     elif action == "revokeMDBList":
         from resources.lib.indexers import mdblist
 
         mdblist.MDBListAPI().revoke_auth()
-        g.open_addon_settings(3, 20)
+        _reopen_watch_account("mdblist.username", 20, 15)
 
     elif action == "mdblistAccountInfo":
         from resources.lib.indexers import mdblist
 
         mdblist.MDBListAPI().account_info_to_dialog()
-        g.open_addon_settings(3, 19)
+        _reopen_watch_account("mdblist.username", 19, 15)
 
     elif action == "authSimkl":
         from resources.lib.indexers import simkl
 
         simkl.SimklAPI().auth()
-        g.open_addon_settings(3, 25)
+        _reopen_watch_account("simkl.username", 29, 25)
 
     elif action == "revokeSimkl":
         from resources.lib.indexers import simkl
 
         simkl.SimklAPI().revoke_auth()
-        g.open_addon_settings(3, 30)
+        _reopen_watch_account("simkl.username", 30, 25)
 
     elif action == "simklAccountInfo":
         from resources.lib.indexers import simkl
 
         simkl.SimklAPI().account_info_to_dialog()
-        g.open_addon_settings(3, 29)
+        _reopen_watch_account("simkl.username", 29, 25)
 
     elif action == "authWeTrakr":
         from resources.lib.indexers import wetrakr
 
         wetrakr.WeTrakrAPI().auth()
-        g.open_addon_settings(3, 33)
+        _reopen_watch_account("wetrakr.status", 39, 35)
 
     elif action == "wetrakrAccountInfo":
         from resources.lib.indexers import wetrakr
 
         wetrakr.WeTrakrAPI().account_info_to_dialog()
-        g.open_addon_settings(3, 37)
+        _reopen_watch_account("wetrakr.status", 39, 35)
 
     elif action == "revokeWeTrakr":
         from resources.lib.indexers import wetrakr
 
         wetrakr.WeTrakrAPI().revoke_auth()
-        g.open_addon_settings(3, 33)
+        _reopen_watch_account("wetrakr.status", 40, 35)
 
     elif action == "getSources":
         from resources.lib.modules.smartPlay import SmartPlay
@@ -1884,6 +1891,7 @@ def dispatch(params):
         from resources.lib.common.maintenance import toggle_reuselanguageinvoker
 
         toggle_reuselanguageinvoker()
+        g.open_addon_settings(11, 41)
 
     elif action == "runMaintenance":
         from resources.lib.common.maintenance import run_maintenance

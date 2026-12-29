@@ -1,3 +1,15 @@
+[B]3.9.383[/B]
+[FIX] The help text under "Toggle Re-Use Language Invoker" no longer says the Kodi profile is reloaded; it says a Kodi restart is needed.
+
+[B]3.9.382[/B]
+[CHANGE] "Toggle Re-Use Language Invoker" now asks first, with OK and Cancel, and says that a Kodi restart is needed. It no longer reloads the Kodi profile, and the settings open again on that button.
+
+[B]3.9.381[/B]
+[FIX] Watch Accounts settings: after Authorize, Revoke or Account Info, the settings reopen with the cursor on that service's button for all four services (Account Info when signed in, Authorize when signed out or the sign-in was cancelled).
+
+[B]3.9.380[/B]
+[CHANGE] The Account Info windows (Trakt, MDBList, Simkl, WeTrakr) now show the same rows in the same order. Added where the service gives them: plan, join date, requests used today and when the limit resets, login expiry, and movies, shows, episodes, ratings and collection numbers. When Trakt's summary shows only zeros, the numbers are counted from your Trakt lists. While a service is paused or unreachable, the rows of the last check are shown.
+
 [B]3.9.379[/B]
 [CHANGE] The Genre, Sort by and Remember settings have their own group, "Sort by and Genre", on the General page.
 

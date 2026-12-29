@@ -1,6 +1,7 @@
 import os
 import time
 
+import xbmc
 import xbmcgui
 import xbmcvfs
 
@@ -172,9 +173,8 @@ def toggle_reuselanguageinvoker(forced_state=None, interactive=True):
     def _store_and_reload(output):
         with open(file_path, "w+") as addon_xml:
             addon_xml.writelines(output)
-        if interactive:
-            xbmcgui.Dialog().ok(g.ADDON_NAME, g.get_language_string(30531))
-        g.reload_profile()
+        if not interactive:  # the settings button asked first and leaves the restart to the user
+            g.reload_profile()
 
     file_path = os.path.join(g.ADDON_DATA_PATH, "addon.xml")
 
@@ -184,6 +184,13 @@ def toggle_reuselanguageinvoker(forced_state=None, interactive=True):
     for i in range(len(file_lines)):
         line_string = file_lines[i]
         if "reuselanguageinvoker" in file_lines[i]:
+            if interactive and not xbmcgui.Dialog().yesno(
+                g.ADDON_NAME,
+                g.get_language_string(31902).format("ON" if "false" in line_string else "OFF"),
+                nolabel=xbmc.getLocalizedString(222),  # Kodi's "Cancel" and "OK"
+                yeslabel=xbmc.getLocalizedString(186),
+            ):
+                return
             if ("false" in line_string and forced_state is None) or ("false" in line_string and forced_state):
                 file_lines[i] = file_lines[i].replace("false", "true")
                 g.set_setting("reuselanguageinvoker.status", "Enabled")

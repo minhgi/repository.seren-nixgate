@@ -10,7 +10,7 @@ import xbmcgui
 from resources.lib.common import tools
 from resources.lib.indexers.apibase import ApiBase
 from resources.lib.modules.exceptions import LockTimeout, UnexpectedResponse
-from resources.lib.modules import account_rows, api_limit, simkl_pages
+from resources.lib.modules import account_rows, account_window, api_limit, simkl_pages
 from resources.lib.modules.global_lock import GlobalLock
 from resources.lib.modules.globals import g
 
@@ -589,51 +589,56 @@ class SimklAPI(ApiBase):
 
     def account_info_to_dialog(self):
         """
-        Shows the signed-in Simkl account (username, account id/type, time zone, join date) in a select dialog.
-        Mirrors Account Manager's Simkl Account Info. Reads only: unlike get_username() it does not cache the
-        account id into settings.
+        Shows the signed-in Simkl account. The rows and their order are those of the other three account windows (account_rows).
+        Reads only: unlike get_username() it does not cache the account id into settings.
         """
-        title = f"{g.ADDON_NAME}: Simkl Account"
         saved_user = g.get_setting(self.username_setting_key)
+        who = ""
+
+        def _login():
+            return account_rows.login(g.get_setting("simkl.v2.expires"))
 
         def _offline(reason):
-            # the rows of the last read (same account only), else the saved username; then the Status row
-            xbmcgui.Dialog().select(title, account_rows.offline_items("simkl", reason, account_rows.who(self.refresh_token or self.access_token), saved_user))
+            account_window.offline("Simkl Account", "simkl", who, reason, saved_user, _login())
 
         try:
             if not (self.access_token or self.refresh_token):
                 xbmcgui.Dialog().ok(g.ADDON_NAME, "Simkl: Not authorized - authorize from settings.")
                 return
-            response = self.post("users/settings")
-            if response is None or response.status_code != 200:
-                status = getattr(response, "status_code", None)
+            who = account_window.who(self.refresh_token or self.access_token)
+            first = self.get("users/settings")
+            if first is None or first.status_code != 200:
+                status = getattr(first, "status_code", None)
                 g.log(f"Simkl account info unavailable: HTTP {status}", "warning")
                 _offline(f"HTTP {status} from Simkl" if status else "no response from Simkl")
                 return
-            try:
-                data = response.json()
-            except ValueError:
-                data = None
-            if not isinstance(data, dict):
+            data = account_window.reply(first)
+            if not isinstance(data.get("user"), dict) and not isinstance(data.get("account"), dict):
                 _offline("unreadable response from Simkl")
                 return
-            user = data.get("user") or {}
-            account = data.get("account") or {}
-            items = [f"Username:  {user.get('name') or saved_user or 'N/A'}"]
-            if account.get("id"):
-                items.append(f"Account ID:  {account['id']}")
-            if account.get("type"):
-                items.append(f"Account type:  {str(account['type']).capitalize()}")
-            if account.get("timezone"):
-                items.append(f"Timezone:  {account['timezone']}")
-            if user.get("joined_at"):
-                items.append(f"Joined:  {str(user['joined_at'])[:19].replace('T', ' ').replace('Z', '')}")
-            items.append("Status:  Online")
-            account_rows.remember("simkl", items, account_rows.who(self.refresh_token or self.access_token))
-            xbmcgui.Dialog().select(title, items)
+            who = account_window.who(self.refresh_token or self.access_token)
+            account = account_rows.part(data, "account").get("id")
+            second = self._account_read("post", f"users/{account}/stats") if account else None
+            stats = account_window.reply(second) if second is not None and second.status_code == 200 else {}
+            values = account_rows.simkl_values(data, stats)
+            values["username"] = values.get("username") or saved_user
+            values["usage"] = account_rows.simkl_usage(getattr(first, "headers", None), getattr(second, "headers", None))
+            values["login"] = _login()
+            account_window.show("Simkl Account", "simkl", who, values)
         except Exception as e:
-            g.log(f"Simkl account_info_to_dialog error: {type(e).__name__}: {e}", "error")
+            g.log(f"Simkl account_info_to_dialog error: {type(e).__name__}", "error")
             _offline("Simkl unreachable")
+
+    def _account_read(self, method, path):
+        """One read for the account window: the response of any status, or None. Not through post(): Simkl's stats read is a POST,
+        which would count as a change."""
+        try:
+            return self.session.request(
+                method, parse.urljoin(self.ApiUrl, path), params=self._default_params(), headers=self._get_headers(), timeout=10
+            )
+        except Exception as e:
+            g.log(f"Simkl account numbers not read: {type(e).__name__}", "info")
+            return None
 
     def get_username(self):
         """

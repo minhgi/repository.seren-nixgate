@@ -16,7 +16,7 @@ from resources.lib.indexers.apibase import handle_single_item_or_list
 from resources.lib.modules.exceptions import AuthFailure
 from resources.lib.modules.exceptions import RanOnceAlready
 from resources.lib.modules.global_lock import GlobalLock
-from resources.lib.modules import account_rows, api_limit
+from resources.lib.modules import account_rows, account_window, api_limit
 from resources.lib.modules.globals import g
 
 CLOUDFLARE_ERROR_MSG = "Service Unavailable - Cloudflare error"
@@ -913,120 +913,59 @@ class TraktAPI(ApiBase):
         """
         return self.session.delete(self._endpoint(url), headers=self._get_headers(), timeout=10)
 
-    @staticmethod
-    def _stats_all_zero(stats):
-        """Trakt can answer users/me/stats with HTTP 200 and every count 0 for an account that has history"""
-        if not isinstance(stats, dict) or not stats:
-            return False
-        return not any(
-            (stats.get(group) or {}).get(key)
-            for group, key in (
-                ("movies", "watched"), ("movies", "collected"), ("shows", "watched"), ("shows", "collected"),
-                ("episodes", "watched"), ("ratings", "total"),
-            )
-        )
+    def _account_read(self, path, **params):
+        """(HTTP status or None, response) for the account window's detail reads, without the guard: a refused detail must never
+        sign the user out. The session's limit adapter still holds a paused service."""
+        from resources.lib.indexers.limit_session import LimitPaused
 
-    @staticmethod
-    def _count_account(fetch):
-        """Counts from the account's lists. {} when nothing could be counted or everything is 0"""
-        counted = {}
-        for name, path, one in (
-            ("movies_watched", "sync/watched/movies", True), ("movies_collected", "sync/collection/movies", True),
-            ("shows_watched", "sync/watched/shows", True), ("shows_collected", "sync/collection/shows", True),
-            ("episode_plays", "sync/history/episodes", True), ("ratings", "sync/ratings", False),
-        ):
-            try:
-                response = fetch(path, limit=1) if one else fetch(path)
-                if response is None or response.status_code != 200:
-                    continue
-                total = response.headers.get("X-Pagination-Item-Count")
-                if total is None and not one:
-                    total = len(response.json())
-                if total is not None:
-                    counted[name] = int(total)
-            except Exception:
-                continue
-        return counted if any(counted.values()) else {}
+        try:
+            response = self.session.get(self._endpoint(path), params=params, headers=self._get_headers(), timeout=20)
+        except LimitPaused:
+            return 429, None
+        except Exception as e:
+            g.log(f"Trakt account detail not read: {type(e).__name__}", "info")
+            return None, None
+        return response.status_code, response
 
     def account_info_to_dialog(self):
         """
-        Shows the signed-in Trakt account (username, time zone, join date, private/VIP flags and, when the profile
-        is public, ratings/movie/show/episode stats) in a select dialog. Mirrors Account Manager's Trakt Account Info.
-        A private profile returns HTTP 204 (no body) for the stats call, so the stats rows are simply left out.
+        Shows the signed-in Trakt account. The rows and their order are those of the other three account windows (account_rows).
+        A private profile returns HTTP 204 (no body) for the stats call, so the watched rows are simply left out. Stats that are all
+        zeros are replaced by counts from the account's lists.
         """
-        title = f"{g.ADDON_NAME}: Trakt Account"
         saved_user = g.get_setting(self.username_setting_key)
-
-        def _fetch(path):
-            response = self.get(path)
-            if response is None:
-                return None, "no response from Trakt"
-            if response.status_code != 200:
-                return None, f"HTTP {response.status_code} from Trakt"
-            try:
-                return response.json(), None
-            except ValueError:
-                return None, "unreadable response from Trakt"
+        who = ""
 
         def _offline(reason):
-            # the rows of the last read (same account only), else the saved username; then the Status row
-            xbmcgui.Dialog().select(title, account_rows.offline_items("trakt", reason, account_rows.who(self.access_token), saved_user))
-
-        def _duration(minutes):
-            days, rest = divmod(int(minutes or 0), 1440)
-            hours, mins = divmod(rest, 60)
-            return f"{days} days {hours:02d} hours {mins:02d} minutes"
+            login = account_rows.login(g.get_setting("trakt.expires"))
+            account_window.offline("Trakt Account", "trakt", who, reason, saved_user, login)
 
         try:
             if not self.access_token:
                 xbmcgui.Dialog().ok(g.ADDON_NAME, "Trakt: Not authorized - authorize from settings.")
                 return
-            settings, error = _fetch("users/settings")
-            if not isinstance(settings, dict) or not isinstance(settings.get("user"), dict):
-                g.log(f"Trakt account info unavailable: {error}", "warning")
-                _offline(error or "unexpected response from Trakt")
+            who = account_window.who(self.access_token)
+            response = self.get("users/settings")
+            if response is None or response.status_code != 200:
+                status = getattr(response, "status_code", None)
+                g.log(f"Trakt account info unavailable: HTTP {status}", "warning")
+                _offline(f"HTTP {status} from Trakt" if status else "no response from Trakt")
                 return
-            user = settings["user"]
-            joined = str(user.get("joined_at") or "N/A")[:19].replace("T", " ")
-            vip = f"Yes ({user.get('vip_years')} years)" if user.get("vip") and user.get("vip_years") else (
-                "Yes" if user.get("vip") else "No"
-            )
-            items = [
-                f"Username:  {user.get('username') or saved_user or 'N/A'}",
-                f"Timezone:  {(settings.get('account') or {}).get('timezone') or 'N/A'}",
-                f"Joined:  {joined}",
-                f"Private:  {'Yes' if user.get('private') else 'No'}",
-                f"VIP:  {vip}",
-            ]
-            stats, stats_error = _fetch("users/me/stats")
-            counted = self._count_account(self.get) if self._stats_all_zero(stats) else None
-            if counted:
-                value = lambda name: f"{counted[name]:,}" if name in counted else "N/A"
-                items += [
-                    f"Ratings given:  {value('ratings')}",
-                    f"Movies:  {value('movies_collected')} collected, {value('movies_watched')} watched",
-                    f"Shows:  {value('shows_collected')} collected, {value('shows_watched')} watched",
-                    f"Episode plays:  {value('episode_plays')}",
-                    "Counted from your lists",
-                ]
-            elif isinstance(stats, dict):
-                movies = stats.get("movies") or {}
-                shows = stats.get("shows") or {}
-                episodes = stats.get("episodes") or {}
-                items += [
-                    f"Ratings given:  {(stats.get('ratings') or {}).get('total', 0):,}",
-                    f"Movies:  {movies.get('collected', 0):,} collected, {movies.get('watched', 0):,} watched "
-                    f"for {_duration(movies.get('minutes'))}",
-                    f"Shows:  {shows.get('collected', 0):,} collected, {shows.get('watched', 0):,} watched",
-                    f"Episodes:  {episodes.get('watched', 0):,} watched for {_duration(episodes.get('minutes'))}",
-                ]
-            else:
-                g.log(f"Trakt stats unavailable: {stats_error}", "info")
-            items.append("Status:  Online")
-            account_rows.remember("trakt", items, account_rows.who(self.access_token))
-            xbmcgui.Dialog().select(title, items)
+            settings = account_window.reply(response)
+            if not isinstance(settings.get("user"), dict):
+                _offline("unreadable response from Trakt")
+                return
+            who = account_window.who(self.access_token)
+            status, response = self._account_read("users/me/stats")
+            stats = account_window.reply(response) if status == 200 else {}
+            if account_rows.trakt_all_zero(stats):
+                stats = account_rows.trakt_from_lists(self._account_read)
+            values = account_rows.trakt_values(settings, stats)
+            values["username"] = values.get("username") or saved_user
+            values["login"] = account_rows.login(g.get_setting("trakt.expires"))
+            account_window.show("Trakt Account", "trakt", who, values)
         except Exception as e:
-            g.log(f"Trakt account_info_to_dialog error: {type(e).__name__}: {e}", "error")
+            g.log(f"Trakt account_info_to_dialog error: {type(e).__name__}", "error")
             _offline("Trakt unreachable")
 
     def get_username(self):

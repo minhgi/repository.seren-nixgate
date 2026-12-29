@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.seren" version="3.9.379" name="Seren" provider-name="Nixgates">
+<addon id="plugin.video.seren" version="3.9.383" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -66,7 +66,19 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>            Changelog 3.9.379
+        <news>            Changelog 3.9.383
+[FIX] The help text under &quot;Toggle Re-Use Language Invoker&quot; no longer says the Kodi profile is reloaded; it says a Kodi restart is needed.
+
+            Changelog 3.9.382
+[CHANGE] &quot;Toggle Re-Use Language Invoker&quot; now asks first, with OK and Cancel, and says that a Kodi restart is needed. It no longer reloads the Kodi profile, and the settings open again on that button.
+
+            Changelog 3.9.381
+[FIX] Watch Accounts settings: after Authorize, Revoke or Account Info, the settings reopen with the cursor on that service's button for all four services (Account Info when signed in, Authorize when signed out or the sign-in was cancelled).
+
+            Changelog 3.9.380
+[CHANGE] The four Account Info windows show the same rows in the same order, with more account and watch numbers.
+
+            Changelog 3.9.379
 [CHANGE] The Genre, Sort by and Remember settings have their own group, "Sort by and Genre", on the General page.
 
             Changelog 3.9.378

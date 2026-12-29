@@ -11,7 +11,7 @@ from resources.lib.common import tools
 from resources.lib.indexers.apibase import ApiBase
 from resources.lib.modules.exceptions import RanOnceAlready
 from resources.lib.modules.global_lock import GlobalLock
-from resources.lib.modules import api_limit
+from resources.lib.modules import account_rows, account_window, api_limit
 from resources.lib.modules.globals import g
 
 # Registered at mdblist.com/developer/ for the Seren application itself
@@ -435,95 +435,67 @@ class MDBListAPI(ApiBase):
             g.log(f"MDBList account info request failed: {type(e).__name__}", "error")
             return None
 
+    def _account_stats(self):
+        """GET /user/stats (not in MDBList's API docs): {} when it cannot be read, which only leaves the watched rows out"""
+        import requests
+
+        url = parse.urljoin(self.ApiUrl, "user/stats")
+        params = {} if self.access_token else {"apikey": self.api_key}
+        try:
+            response = requests.get(url, params=params, headers=self._get_headers(), timeout=8)
+            if response.status_code == 429:
+                api_limit.observe(url, response)
+            return account_window.reply(response) if response.status_code == 200 else {}
+        except Exception as e:
+            g.log(f"MDBList account numbers not read: {type(e).__name__}", "info")
+            return {}
+
     def account_info_to_dialog(self):
         """
-        Shows the account's daily API quota (limit, used, remaining, reset time) in a select dialog, so it is
-        visible why MDBList sync goes quiet once the daily quota is used up. Works from the JSON body of /user,
-        and from the X-RateLimit-* / Retry-After headers when the body is unavailable (e.g. on a 429).
+        Shows the account: plan, the day's API requests (so it is visible why MDBList sync goes quiet once they are used up) and what
+        was watched. The rows and their order are those of the other three account windows (account_rows). On a 429 the numbers come
+        from the X-RateLimit-* / Retry-After headers and the account rows from the last read.
         """
-        from datetime import datetime
+        who = ""
 
-        def _int(value):
-            try:
-                return int(value)
-            except (TypeError, ValueError):
-                return None
+        def _login():
+            return account_rows.login(self.token_expires) if self.access_token else ""
 
-        failure = "MDBList: Could not retrieve account information."
+        def _offline(reason):
+            account_window.offline("MDBList Account", "mdblist", who, reason, self.username or "", _login())
+
         try:
+            if not (self.access_token or self.api_key):
+                xbmcgui.Dialog().ok(g.ADDON_NAME, "MDBList: Not authorized - authorize from settings.")
+                return
+            who = account_window.who(self.access_token or self.api_key)
             response = self._fetch_account_info()
             if response is None:
-                xbmcgui.Dialog().ok(g.ADDON_NAME, failure)
+                _offline("MDBList unreachable")
                 return
-            try:
-                data = response.json()
-            except ValueError:
-                data = {}
-            if not isinstance(data, dict):
-                data = {}
-            headers = response.headers
-            throttled = response.status_code == 429
-            if not (response.ok or throttled):
-                g.log(f"MDBList account info: HTTP {response.status_code}", "warning")
-                xbmcgui.Dialog().ok(g.ADDON_NAME, failure)
+            who = account_window.who(self.access_token or self.api_key)
+            status = response.status_code
+            if not (response.ok or status == 429):
+                g.log(f"MDBList account info: HTTP {status}", "warning")
+                _offline("sign-in refused - authorise again" if status == 401 else f"HTTP {status} from MDBList")
                 return
-
-            api_requests = _int(data.get("api_requests"))
-            api_requests_count = _int(data.get("api_requests_count"))
-            limit = _int(data.get("rate_limit"))
-            if limit is None:
-                limit = api_requests
-            if limit is None:
-                limit = _int(headers.get("X-RateLimit-Limit"))
-            remaining = _int(data.get("rate_limit_remaining"))
-            if remaining is None and api_requests is not None and api_requests_count is not None:
-                remaining = max(api_requests - api_requests_count, 0)
-            if remaining is None:
-                remaining = _int(headers.get("X-RateLimit-Remaining"))
-            if remaining is None and throttled:
-                remaining = 0
-            used = api_requests_count
-            if used is None and limit is not None and remaining is not None:
-                used = max(limit - remaining, 0)
-            reset = _int(data.get("rate_limit_reset"))
-            if reset is None:
-                reset = _int(headers.get("X-RateLimit-Reset"))
-            retry_after = _int(headers.get("Retry-After"))
-            if reset is None and retry_after is not None:
-                reset = int(time.time()) + retry_after
-
-            def _count(value):
-                return f"{value:,}" if value is not None else "N/A"
-
-            reset_str = "N/A"
-            if reset:
-                reset_str = datetime.fromtimestamp(reset).strftime("%Y-%m-%d %H:%M")
-                minutes = max(int((reset - time.time()) // 60), 0)
-                reset_str += f" (in {minutes // 60}h {minutes % 60:02d}m)" if minutes >= 60 else f" (in {minutes}m)"
-
-            if throttled or remaining == 0:
-                status = "Daily limit reached - sync is paused until the reset"
-            elif remaining is None:
-                status = "N/A"
-            else:
-                status = "OK"
-
-            lines = [
-                f"Username:  {data.get('username') or self.username or 'N/A'}",
-                f"Plan:  {data.get('plan') or 'N/A'}",
-                f"Status:  {status}",
-                f"Daily limit:  {_count(limit)}",
-                f"Used today:  {_count(used)}",
-                f"Remaining:  {_count(remaining)}",
-                f"Resets:  {reset_str}",
-            ]
-            paused = api_limit.paused_text("mdblist")  # this screen's own request is always sent
-            if paused:
-                lines.append(paused)
-            xbmcgui.Dialog().select(f"{g.ADDON_NAME}: MDBList Account", lines)
+            data = account_window.reply(response)
+            stats = {}
+            spent = account_rows.mdblist_values(status, data, response.headers, {})[1]
+            if status == 200 and not spent and not api_limit.blocked_until("mdblist"):
+                stats = self._account_stats()
+            values, spent = account_rows.mdblist_values(status, data, response.headers, stats)
+            values["username"] = values.get("username") or self.username
+            values["login"] = _login()
+            if spent:
+                values["status"] = "Daily limit reached"
+            if status == 429 or spent or api_limit.blocked_until("mdblist"):  # the watch numbers were not read: show the ones of the last read
+                kept = account_rows.remembered(account_window.path("mdblist"), who)[0]
+                values = {**kept, **{k: v for k, v in values.items() if v not in (None, "", [])}}
+            account_window.show("MDBList Account", "mdblist", who, values)
         except Exception as e:
-            g.log(f"MDBList account_info_to_dialog error: {type(e).__name__}: {e}", "error")
-            xbmcgui.Dialog().ok(g.ADDON_NAME, failure)
+            g.log(f"MDBList account_info_to_dialog error: {type(e).__name__}", "error")
+            _offline("MDBList unreachable")
 
     def is_supporter(self):
         """
