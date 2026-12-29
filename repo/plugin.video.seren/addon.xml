@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.seren" version="3.9.384" name="Seren" provider-name="Nixgates">
+<addon id="plugin.video.seren" version="3.9.385" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -66,7 +66,10 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>            Changelog 3.9.384
+        <news>            Changelog 3.9.385
+[FIX] Account Info, when a service can't be read: the "as read" time is now never newer than the oldest row shown, also after a reading that got only some of the details.
+
+            Changelog 3.9.384
 [FIX] WeTrakr Account Info shows the account ID again (missing since 3.9.380).
 
             Changelog 3.9.383
