@@ -1,3 +1,12 @@
+[B]3.9.388[/B]
+[FIX] A renewed MDbList sign-in is now saved again when only part of it was written.
+
+[B]3.9.387[/B]
+[FIX] The MDbList sign-in could be cleared or a renewed one lost when settings were being saved at the same moment.
+
+[B]3.9.386[/B]
+[FIX] When settings were being saved at the same moment, a setting could be read as its default and kept that way, or a change could be lost.
+
 [B]3.9.385[/B]
 [FIX] Account Info, when a service can't be read: the "as read" time is now never newer than the oldest row shown, also after a reading that got only some of the details.
 

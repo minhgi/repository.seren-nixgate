@@ -4,7 +4,6 @@ from functools import cached_property
 from urllib import parse
 
 import xbmc
-import xbmcaddon
 import xbmcgui
 
 from resources.lib.common import tools
@@ -13,6 +12,7 @@ from resources.lib.modules.exceptions import RanOnceAlready
 from resources.lib.modules.global_lock import GlobalLock
 from resources.lib.modules import account_rows, account_window, api_limit
 from resources.lib.modules.globals import g
+from resources.lib.modules.settings_cache import _fresh_addon
 
 # Registered at mdblist.com/developer/ for the Seren application itself
 # (public OAuth client - device-code and refresh grants only, no
@@ -175,6 +175,9 @@ class MDBListAPI(ApiBase):
                 # login it loaded earlier, whose refresh token MDBList has already rotated: refreshing with it would fail and
                 # wipe the whole login. If the saved login differs from the one in hand, use the saved one instead.
                 stored = self._stored_login()
+                if not stored[3]:
+                    g.log("MDBList: the settings file cannot be read, not refreshing now", "warning")
+                    return False
                 if stored[0] and stored[0] != self.access_token:
                     g.log("MDBList login was renewed elsewhere - using the saved one")
                     self._adopt_stored_login(stored)
@@ -191,6 +194,7 @@ class MDBListAPI(ApiBase):
                 )
                 if response is not None and response.status_code == 200:
                     self._save_oauth_settings(response.json())
+                    self._check_rotated_login_saved(sent_refresh_token)
                     g.log("Refreshed MDBList Token")
                     return True
                 stored = self._stored_login()
@@ -199,6 +203,9 @@ class MDBListAPI(ApiBase):
                     g.log("MDBList login was renewed elsewhere during the refresh - using the saved one")
                     self._adopt_stored_login(stored)
                     return bool(self.access_token)
+                if not stored[3]:
+                    g.log("MDBList token refresh failed and the saved login cannot be read, keeping it", "warning")
+                    return False
                 g.log("MDBList token refresh failed, clearing auth", "error")
                 self._clear_auth_settings()
                 xbmcgui.Dialog().notification(g.ADDON_NAME, g.get_language_string(31163))
@@ -213,14 +220,37 @@ class MDBListAPI(ApiBase):
 
     @staticmethod
     def _stored_login():
-        """The MDBList login saved in Kodi right now - (access token, refresh token, expiry) - read straight from the
-        add-on, not through Seren's settings cache, because Account Manager writes it from another process."""
-        addon = xbmcaddon.Addon("plugin.video.seren")
+        """The MDBList login saved in Kodi right now - (access token, refresh token, expiry, readable) - read straight from
+        the add-on, not through Seren's settings cache, because Account Manager writes it from another process. readable is
+        False, with no login, while settings.xml is being written: every value would read as empty then."""
+        addon, whole = _fresh_addon()
+        if not whole:
+            return None, None, "", False
         return (
             addon.getSetting("mdblist.auth") or None,
             addon.getSetting("mdblist.refresh") or None,
             addon.getSetting("mdblist.expires"),
+            True,
         )
+
+    def _check_rotated_login_saved(self, sent_refresh_token):
+        """MDBList has just replaced the refresh token. A save made while settings.xml was being written is dropped, so
+        save again while the file still holds the token that was sent (never over a newer login from elsewhere)."""
+        access, refresh, expires = self.access_token, self.refresh_token, self.token_expires
+        for _ in range(5):
+            stored = self._stored_login()
+            if stored[3]:
+                if stored[0] == access and stored[1] == refresh:  # each value is saved on its own: check both
+                    return
+                if stored[1] not in (sent_refresh_token, refresh):
+                    return  # a newer login, or a sign-out, from elsewhere
+            time.sleep(0.5)
+            addon, whole = _fresh_addon()  # not g.set_setting: Seren's cache already holds these values and would skip them
+            if whole:
+                addon.setSetting("mdblist.auth", access)
+                addon.setSetting("mdblist.refresh", refresh)
+                addon.setSetting("mdblist.expires", str(int(expires)))
+        g.log("MDBList login did NOT save - authorize again if MDBList stops working", "warning")
 
     def _adopt_stored_login(self, stored):
         self.access_token, self.refresh_token = stored[0], stored[1]

@@ -1,5 +1,7 @@
 import json
+import os
 import threading
+import time
 from abc import ABCMeta
 from abc import abstractmethod
 from contextlib import contextmanager
@@ -7,6 +9,47 @@ from contextlib import contextmanager
 import xbmc
 import xbmcaddon
 import xbmcgui
+import xbmcvfs
+
+
+SETTINGS_FILE_TRIES = 10  # 0.1 s apart
+_BROKEN_FILE = None  # the state of a settings file that stayed unreadable: not waited for again until it changes
+
+
+def _settings_file_state(path):
+    """ (stamp, whole): Kodi empties the settings file and writes it again on each save; whole = its closing tag is there """
+    try:
+        with open(path, "rb") as f:
+            info = os.fstat(f.fileno())
+            f.seek(max(0, info.st_size - 64))
+            tail = f.read().rstrip()
+    except FileNotFoundError:
+        return None, True  # nothing saved yet: the defaults are right
+    except OSError:
+        return None, False
+    return (info.st_mtime_ns, info.st_size), tail.endswith(b"</settings>") or (tail.endswith(b"/>") and b"<settings" in tail[tail.rfind(b"<"):])
+
+
+def _fresh_addon():
+    """ (a newly loaded Addon object, True when it read the whole file). Kodi raises nothing when it reads settings.xml in the middle of a save: every setting then has its default
+    value. So the file must be whole before the load, and the same after it. While it stays broken the last object is given with False.
+    time.sleep, not a waiting Kodi call: this runs inside the settings lock, and a queued settings callback takes that lock too """
+    global _BROKEN_FILE
+    for attempt in range(SETTINGS_FILE_TRIES):
+        addon = xbmcaddon.Addon()
+        path = os.path.join(xbmcvfs.translatePath(addon.getAddonInfo("profile")), "settings.xml")
+        before = _settings_file_state(path)
+        addon.getSetting("general.hideSpecials")  # Kodi reads the file at the first request, not when the object is made
+        if before[1] and before == _settings_file_state(path):
+            return addon, True
+        if before == _BROKEN_FILE:
+            break
+        if attempt < SETTINGS_FILE_TRIES - 1:
+            time.sleep(0.1)
+    if before != _BROKEN_FILE:
+        _BROKEN_FILE = before
+        xbmc.log("[plugin.video.seren] The settings file could not be read whole", xbmc.LOGINFO)
+    return addon, before[0] is None  # no access to the file at all: nothing can be checked, as before 3.9.386
 
 
 class SettingsCache(metaclass=ABCMeta):
@@ -294,7 +337,7 @@ class PersistedSettingsCache(SettingsCache):
         self._store_setting_list_set(settings_list)
 
         self._SETTINGS_CACHE.set_setting(setting_id, value_string)
-        kodi_addon = xbmcaddon.Addon()
+        kodi_addon, _ = _fresh_addon()
         if kodi_addon.getSetting(setting_id) != (
             value_string if value_string != self.EMPTY_PERSISTED_SETTING_VALUE else ""
         ):
@@ -356,17 +399,18 @@ class PersistedSettingsCache(SettingsCache):
         if value is None or value == "":
             try:
                 with self._settings_lock():
-                    kodi_addon = xbmcaddon.Addon()
+                    kodi_addon, whole = _fresh_addon()
                     value = kodi_addon.getSetting(setting_id)
                     del kodi_addon
                     if value is None or value == "":
                         value = str(default_value) if default_value is not None else self.EMPTY_PERSISTED_SETTING_VALUE
 
-                    settings_list = self._get_settings_list_set()
-                    settings_list.add(setting_id)
-                    self._store_setting_list_set(settings_list)
+                    if whole:  # a value from a broken file is used once, never kept
+                        settings_list = self._get_settings_list_set()
+                        settings_list.add(setting_id)
+                        self._store_setting_list_set(settings_list)
 
-                    self._SETTINGS_CACHE.set_setting(setting_id, value)
+                        self._SETTINGS_CACHE.set_setting(setting_id, value)
             except self.KodiShutdown:
                 return
         return value if value != self.EMPTY_PERSISTED_SETTING_VALUE else None
@@ -396,16 +440,18 @@ class PersistedSettingsCache(SettingsCache):
         try:
             from xml.etree import ElementTree
 
-            import xbmcvfs
-
             if not xbmcvfs.exists(settings_xml_path):
                 return 0
 
-            f = xbmcvfs.File(settings_xml_path, "r")
-            try:
-                xml_content = f.read()
-            finally:
-                f.close()
+            for _ in range(SETTINGS_FILE_TRIES):  # a save may be writing it right now
+                f = xbmcvfs.File(settings_xml_path, "r")
+                try:
+                    xml_content = f.read()
+                finally:
+                    f.close()
+                if xml_content.rstrip().endswith("</settings>"):
+                    break
+                time.sleep(0.1)
 
             if not xml_content:
                 return 0

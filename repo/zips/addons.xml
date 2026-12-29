@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.385" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.388" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -204,7 +204,16 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>            Changelog 3.9.385
+        <news>            Changelog 3.9.388
+[FIX] A renewed MDbList sign-in is now saved again when only part of it was written.
+
+            Changelog 3.9.387
+[FIX] The MDbList sign-in could be cleared or a renewed one lost when settings were being saved at the same moment.
+
+            Changelog 3.9.386
+[FIX] When settings were being saved at the same moment, a setting could be read as its default and kept that way, or a change could be lost.
+
+            Changelog 3.9.385
 [FIX] Account Info, when a service can't be read: the "as read" time is now never newer than the oldest row shown, also after a reading that got only some of the details.
 
             Changelog 3.9.384

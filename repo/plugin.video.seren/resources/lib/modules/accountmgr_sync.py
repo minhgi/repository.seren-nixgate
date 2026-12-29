@@ -54,6 +54,7 @@ import xbmcaddon
 import xbmcgui
 
 from resources.lib.modules.globals import g
+from resources.lib.modules.settings_cache import _fresh_addon
 
 _AM = "script.module.accountmgr"
 
@@ -81,7 +82,11 @@ def snapshot_enabled_flags():
     to restore the user's intent after AM has run.
     """
     try:
-        addon = xbmcaddon.Addon("plugin.video.seren")
+        addon, whole = _fresh_addon()  # a read during a save gives every flag its default, which protect would then save
+        if not whole:
+            xbmcgui.Window(10000).clearProperty(_SNAPSHOT_PROPERTY)
+            g.log("AccountMgrSync: settings file not readable, no snapshot taken", "warning")
+            return
         snapshot = {key: addon.getSetting(key) for key in _ENABLED_FLAGS}
         xbmcgui.Window(10000).setProperty(_SNAPSHOT_PROPERTY, json.dumps(snapshot))
         disabled = [lbl for key, lbl in _ENABLED_FLAGS.items() if snapshot.get(key) == "false"]
