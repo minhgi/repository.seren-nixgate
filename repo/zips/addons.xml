@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="3.9.383" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="3.9.384" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -204,7 +204,10 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>            Changelog 3.9.383
+        <news>            Changelog 3.9.384
+[FIX] WeTrakr Account Info shows the account ID again (missing since 3.9.380).
+
+            Changelog 3.9.383
 [FIX] The help text under &quot;Toggle Re-Use Language Invoker&quot; no longer says the Kodi profile is reloaded; it says a Kodi restart is needed.
 
             Changelog 3.9.382

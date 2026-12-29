@@ -1,3 +1,6 @@
+[B]3.9.384[/B]
+[FIX] WeTrakr Account Info shows the account ID again (missing since 3.9.380).
+
 [B]3.9.383[/B]
 [FIX] The help text under "Toggle Re-Use Language Invoker" no longer says the Kodi profile is reloaded; it says a Kodi restart is needed.
 
