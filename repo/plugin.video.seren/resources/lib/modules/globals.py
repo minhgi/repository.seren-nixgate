@@ -2198,8 +2198,12 @@ class GlobalVariables:
                 xbmcplugin.addSortMethod(self.PLUGIN_HANDLE, xbmcplugin.SORT_METHOD_NONE)
         xbmcplugin.setContent(self.PLUGIN_HANDLE, content_type)
         # switch_menu: rows depend on the watch-service switches, so Kodi must not keep a copy (it showed the old menu after a switch)
-        menu_caching = (self.menu_caching_enabled or cache) and not switch_menu
-        xbmcplugin.endOfDirectory(self.PLUGIN_HANDLE, cacheToDisc=menu_caching)
+        from resources.lib.modules import list_picks
+
+        # nor a page whose address can show a different Genre / Sort by pick next time
+        menu_caching = (self.menu_caching_enabled or cache) and not switch_menu and not list_picks.keep_fresh()
+        list_picks.note_opened()
+        xbmcplugin.endOfDirectory(self.PLUGIN_HANDLE, updateListing=list_picks.take_replace(), cacheToDisc=menu_caching)
         self.set_view_type(content_type)
 
     def set_view_type(self, content_type):
@@ -2216,6 +2220,18 @@ class GlobalVariables:
         return xbmc.getInfoLabel('Container.PluginName') == "plugin.video.seren"
 
     def cancel_directory(self, silent=False):
+        from resources.lib.modules import list_picks
+
+        list_picks.note_opened()
+        empty = list_picks.empty_row()  # read fine, but the picked genre left nothing: a row that leads back to the picker
+        if empty:
+            label, row, row_cm = empty
+            g.add_directory_item(label, cm=row_cm, **row)
+            xbmcplugin.setContent(self.PLUGIN_HANDLE, g.CONTENT_MENU)
+            xbmcplugin.endOfDirectory(
+                self.PLUGIN_HANDLE, succeeded=True, updateListing=list_picks.take_replace(), cacheToDisc=False
+            )
+            return
         if g.FROM_WIDGET or not silent:
             try:  # an empty list while a watch service is paused may only be one that could not be read: say which service (api_limit.paused_note)
                 from resources.lib.modules import api_limit

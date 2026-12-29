@@ -75,6 +75,9 @@ def seren_endpoint():
                 router.dispatch(g.REQUEST_PARAMS)
 
     except Exception:
+        from resources.lib.modules import list_picks
+
+        list_picks.failed()
         g.cancel_directory()
         raise
 

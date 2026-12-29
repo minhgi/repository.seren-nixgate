@@ -1,6 +1,7 @@
 from resources.lib.common import tools
 from resources.lib.database.trakt_sync import lists
 from resources.lib.modules.globals import g
+from resources.lib.modules import list_picks
 from resources.lib.modules.list_builder import ListBuilder
 from resources.lib.modules.metadataHandler import MetadataHandler
 
@@ -42,7 +43,7 @@ class ListsHelper:
         # Next Page only when a title is left after this page: a last page that is exactly full used to offer an empty next page.
         # The look-ahead reads the copy this page just saved (3.9.237).
         force_next_page = None
-        if not self.no_paging:
+        if not self.no_paging and not list_picks.current():  # with Genre / Sort by the read above already knows
             force_next_page = bool(self.lists_database.get_list_content(
                 arguments['username'],
                 arguments['trakt_id'],

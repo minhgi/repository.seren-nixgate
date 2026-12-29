@@ -16,7 +16,8 @@ class TraktSyncDatabase(trakt_sync.TraktSyncDatabase):
         cache_key = _list_cache_key("movies", [i.get('trakt_id') for i in trakt_list if i.get('trakt_id')], **params)
         cached = list_cache_get(cache_key)
         if cached is not None:
-            return cached
+            # the key ignores the order, and the same titles can be asked for in a new one (Sort by)
+            return MetadataHandler.sort_list_items([i for i in cached if i], trakt_list)
 
         self._update_movies(trakt_list)
         query = f"""
@@ -45,7 +46,7 @@ class TraktSyncDatabase(trakt_sync.TraktSyncDatabase):
         return result
 
     @guard_against_none(list)
-    def get_collected_movies(self, page):
+    def get_collected_movies(self, page, force_all=False):
         paginate = g.get_bool_setting("general.paginatecollection")
 
         query = """
@@ -57,7 +58,9 @@ class TraktSyncDatabase(trakt_sync.TraktSyncDatabase):
             """
 
         if paginate:
-            query += f"ORDER BY collected_at desc LIMIT {self.page_limit} OFFSET {self.page_limit * (page - 1)}"
+            query += "ORDER BY collected_at desc"
+            if not force_all:
+                query += f" LIMIT {self.page_limit} OFFSET {self.page_limit * (page - 1)}"
 
         return self.fetchall(query)
 

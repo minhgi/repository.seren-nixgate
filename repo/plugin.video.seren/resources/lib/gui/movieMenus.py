@@ -7,6 +7,7 @@ import xbmcgui
 from resources.lib.common import tools
 from resources.lib.indexers import trakt_auth_guard
 from resources.lib.modules.globals import g
+from resources.lib.modules import list_picks
 
 _PERIOD_ENDPOINTS = frozenset({"played", "watched", "collected", "favorited"})
 
@@ -407,15 +408,32 @@ class Menus:
         hidden_movies = self.hidden_database.get_hidden_items("progress_watched", "movie")
         bookmarked_items = [
             i for i in self.bookmark_database.get_all_bookmark_items("movie") if i["trakt_id"] not in hidden_movies
-        ][self.page_start : self.page_end]
+        ]
+        if list_picks.current():  # Genre / Sort by: the whole list first, then the page
+            bookmarked_items, _ = list_picks.cut(
+                bookmarked_items, "movies", g.PAGE, self.page_limit, g.get_bool_setting("general.hideWatched")
+            )
+        else:
+            bookmarked_items = bookmarked_items[self.page_start : self.page_end]
         self.list_builder.movie_menu_builder(bookmarked_items)
 
     @trakt_auth_guard
     def my_movie_collection(self):
         paginate = not g.get_bool_setting("general.paginatecollection")
         sort = "title" if paginate else False
+        if list_picks.current() and not paginate:  # Genre / Sort by: the whole list first, then the page
+            trakt_list, _ = list_picks.cut(
+                self.movies_database.get_collected_movies(g.PAGE, force_all=True),
+                "movies",
+                g.PAGE,
+                self.page_limit,
+                g.get_bool_setting("general.hideWatched"),
+                use_own=False,  # this query's metadata can belong to a show with the same id
+            )
+        else:
+            trakt_list = self.movies_database.get_collected_movies(g.PAGE)
         self.list_builder.movie_menu_builder(
-            self.movies_database.get_collected_movies(g.PAGE),
+            trakt_list,
             no_paging=paginate,
             sort=sort,
         )
@@ -579,6 +597,9 @@ class Menus:
                 f"people/{query}/movies", extended="full", page=g.PAGE, hide_watched=False, hide_unaired=False
             )
             if not trakt_list:
+                picks = list_picks.current()
+                if picks and picks.read_ok:
+                    break  # the right name, and the picked genre left nothing
                 continue
             else:
                 break
@@ -644,5 +665,15 @@ class Menus:
 
     @trakt_auth_guard
     def my_watched_movies(self):
-        watched_movies = self.movies_database.get_watched_movies(g.PAGE)
+        if list_picks.current():  # Genre / Sort by: the whole list first, then the page
+            watched_movies, _ = list_picks.cut(
+                self.movies_database.get_watched_movies(g.PAGE, force_all=True),
+                "movies",
+                g.PAGE,
+                self.page_limit,
+                False,
+                use_own=False,
+            )
+        else:
+            watched_movies = self.movies_database.get_watched_movies(g.PAGE)
         self.list_builder.movie_menu_builder(watched_movies, hide_watched=False)

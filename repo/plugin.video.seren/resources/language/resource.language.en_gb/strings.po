@@ -8490,3 +8490,95 @@ msgstr ""
 msgctxt "#31873"
 msgid "Saved for later: {0}"
 msgstr ""
+
+msgctxt "#31879"
+msgid "Show Genre in the context menu"
+msgstr ""
+
+msgctxt "#31880"
+msgid "Adds Genre to the movies and TV shows of a list: it shows only the titles of the genre you pick. Public lists are searched page by page."
+msgstr ""
+
+msgctxt "#31881"
+msgid "Show Sort by in the context menu"
+msgstr ""
+
+msgctxt "#31882"
+msgid "Adds Sort by to the movies and TV shows of a list. Your own lists are ordered as a whole; public lists are ordered page by page."
+msgstr ""
+
+msgctxt "#31883"
+msgid "Remember sort and genre choice"
+msgstr ""
+
+msgctxt "#31884"
+msgid "Off: a pick made with Sort by or Genre lasts until you leave the list. On: each list opens with what you last picked for it."
+msgstr ""
+
+msgctxt "#31885"
+msgid "Sort by"
+msgstr ""
+
+msgctxt "#31886"
+msgid "All genres"
+msgstr ""
+
+msgctxt "#31887"
+msgid "Default order"
+msgstr ""
+
+msgctxt "#31888"
+msgid "No {} titles in this list"
+msgstr ""
+
+msgctxt "#31889"
+msgid "No {} titles found in the pages checked"
+msgstr ""
+
+msgctxt "#31890"
+msgid "Date added (newest)"
+msgstr ""
+
+msgctxt "#31891"
+msgid "Release date (newest)"
+msgstr ""
+
+msgctxt "#31892"
+msgid "Title (A-Z)"
+msgstr ""
+
+msgctxt "#31893"
+msgid "Rating (highest)"
+msgstr ""
+
+msgctxt "#31894"
+msgid "Popularity"
+msgstr ""
+
+msgctxt "#31895"
+msgid "Runtime (shortest)"
+msgstr ""
+
+msgctxt "#31896"
+msgid "Votes (most)"
+msgstr ""
+
+msgctxt "#31897"
+msgid "Release date (oldest)"
+msgstr ""
+
+msgctxt "#31898"
+msgid "Date added (oldest)"
+msgstr ""
+
+msgctxt "#31899"
+msgid "Title (Z-A)"
+msgstr ""
+
+msgctxt "#31900"
+msgid "Runtime (longest)"
+msgstr ""
+
+msgctxt "#31901"
+msgid "Sort by and Genre"
+msgstr ""

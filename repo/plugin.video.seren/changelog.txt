@@ -1,3 +1,11 @@
+[B]3.9.379[/B]
+[CHANGE] The Genre, Sort by and Remember settings have their own group, "Sort by and Genre", on the General page.
+
+[B]3.9.378[/B]
+[NEW] Genre in the context menu of movie and TV show lists (off by default): show only one genre.
+[NEW] Sort by in the same menu (off by default). Your own lists are ordered as a whole, public lists page by page.
+[NEW] Remember sort and genre choice (off by default): each list opens with what you last picked for it.
+
 [B]3.9.377[/B]
 [CHANGE] Simkl lists: going to the next page no longer asks Simkl for the whole list again (kept up to 10 minutes).
 

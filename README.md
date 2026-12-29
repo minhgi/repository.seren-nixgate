@@ -11,6 +11,7 @@ This is a personal fork. It is not the official Seren and is not in Kodi's offic
 - **Watched Episodes:** tick several episodes in a context menu and mark them watched at once (Trakt, MDBList, Simkl, WeTrakr).
 - **Rating popup:** rate a movie or episode on your watch services after watching, as soon as it ends or when you stop, with optional re-rating (off by default).
 - **Scrobble notification:** a short notice on scrobble that names a service that failed (off by default).
+- **Genre and Sort by:** show one genre of a movie or TV show list, or sort it, from a title's context menu, and optionally remember the choice for each list (all off by default).
 - **Sign-in with QR codes** for the watch services.
 - **Daily request limits:** a notice when a service pauses requests, and changes for MDBList, Simkl and WeTrakr made meanwhile can be saved and sent later (the setting is off by default; Trakt changes are not saved).
 

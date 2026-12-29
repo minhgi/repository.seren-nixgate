@@ -4,6 +4,7 @@ Those menus cut their id list into pages first and resolved one page, so watched
 no Next Page). With Hide Watched on, page_unwatched() resolves the ids in order, chunk by chunk, drops the watched ones with the local Trakt
 data (the same data as the checkmarks) and cuts the pages from what is left. Off, the menus keep their own code path unchanged."""
 
+from resources.lib.modules import list_picks
 from resources.lib.modules import service_episode_window
 from resources.lib.modules.globals import g
 
@@ -17,11 +18,14 @@ def id_chunks(tmdb_ids, size):
     return (tmdb_ids[i : i + size] for i in range(0, len(tmdb_ids), size))
 
 
-def page_unwatched(chunks, media_type, page, limit, resolve):
+def page_unwatched(chunks, media_type, page, limit, resolve, hide=True):
     """(trakt_list, has_more) for one page of the titles Hide Watched leaves. chunks yields lists of TMDb ids in display order (lazily, so a
     list that is paged by its server is only asked as far as needed); media_type is "movie" or "show"; resolve(ids, media_type) gives Trakt
     objects. Each chunk is put back in the order of its ids before it is cut, so the same page always holds the same titles. One title
-    past the page is looked for: has_more is true only when there is one."""
+    past the page is looked for: has_more is true only when there is one.
+
+    With Genre / Sort by picked (modules/list_picks.py) the whole list is read, up to list_picks.MAX_TITLES, filtered and ordered, then cut.
+    hide=False keeps the watched titles: a list read this way only for its Genre / Sort by."""
     if media_type == "movie":
         from resources.lib.database.trakt_sync.movies import TraktSyncDatabase as Database
         table = "movies"
@@ -29,14 +33,24 @@ def page_unwatched(chunks, media_type, page, limit, resolve):
         from resources.lib.database.trakt_sync.shows import TraktSyncDatabase as Database
         table = "shows"
     database = Database()
+    picks = list_picks.current()
     want = page * limit + 1
     kept = []
     for ids in chunks:
         if not ids:
             continue
         resolved = service_episode_window.order_like(resolve(ids, media_type), ids)
-        kept.extend(database.filter_unwatched(resolved, table))
+        if picks:
+            kept.extend(resolved)
+            if len(kept) >= list_picks.MAX_TITLES:
+                picks.partial = True
+                g.log(f"Genre / Sort by: only the first {len(kept)} titles of this list are used", "info")
+                break
+            continue
+        kept.extend(database.filter_unwatched(resolved, table) if hide else resolved)
         if len(kept) >= want:
             break
+    if picks:
+        return list_picks.cut(kept, media_type, page, limit, hide)
     g.log(f"Hide Watched pages: {media_type} page {page}, {len(kept)} titles left after dropping the watched ones", "debug")
     return kept[(page - 1) * limit : page * limit], len(kept) > page * limit

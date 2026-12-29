@@ -3,6 +3,7 @@ import copy
 import datetime
 import hashlib
 import json
+import re
 import threading
 import time
 from functools import cached_property
@@ -1298,7 +1299,15 @@ class TraktSyncDatabase(Database):
         hide_unaired = params.get("hide_unaired", self.hide_unaired)
         get = MetadataHandler.get_trakt_info
 
+        from resources.lib.modules import list_picks
+
+        picks = list_picks.current()  # Genre / Sort by picked for the list this run shows
+        whole = bool(picks and picks.whole)  # your own list: read all of it, filter and sort, then cut the page
+        genre = picks.genre if picks else None
+
         def _handle_page(current_page):
+            if picks and current_page is not None and (current_page or params.get("genres")):
+                picks.read_ok = True  # Trakt answered: an empty result below is the genre's doing
             if not current_page:
                 return []
             if media_type == "movies":
@@ -1327,14 +1336,20 @@ class TraktSyncDatabase(Database):
                     query += " AND watched_episodes < episode_count"
             result_ids = self.fetchall(query)
             matched_ids = {r.get("trakt_id") for r in result_ids}
-            result.extend(
-                [p for p in current_page if p.get("trakt_id", get(p, "trakt_id")) in matched_ids]
-            )
+            kept = [p for p in current_page if p.get("trakt_id", get(p, "trakt_id")) in matched_ids]
+            if genre:
+                kept = list_picks.arrange(kept, media_type, sort=False)
+                picks.genre_done = True
+            result.extend(kept)
 
         no_paging = params.get("no_paging", False)
         pull_all = params.pop("pull_all", False)
         ignore_cache = params.pop("ignore_cache", False)
         page_number = params.pop("page", 1)
+        if genre and not whole and "genres" not in params and re.match(
+            r"^(movies|shows)/(trending|popular|anticipated|played|watched|collected|favorited)", url
+        ):
+            params["genres"] = genre  # Trakt filters these itself; what it returns is checked again above
 
         if pull_all:
             get_method = self.trakt_api.get_json if ignore_cache and no_paging else self.trakt_api.get_json_cached
@@ -1350,15 +1365,33 @@ class TraktSyncDatabase(Database):
             if seen_key and response is not None and params.get('overwrite_cache'):
                 g.set_runtime_setting(seen_key, changed)
             _handle_page(response)
-            if len(result) >= (self.page_limit * page_number) and not no_paging:
+            if len(result) >= (self.page_limit * page_number) and not no_paging and not whole:
                 return result[self.page_limit * (page_number - 1) : self.page_limit * page_number]
         else:
-            params["limit"] = params.pop("page", self.page_limit)
+            params["limit"] = 100 if whole else params.pop("page", self.page_limit)
+            started, pages_read = time.time(), 0
             for page in self.trakt_api.get_all_pages_json(url, ignore_cache=ignore_cache, **params):
                 _handle_page(page)
-                if len(result) >= (self.page_limit * page_number) and not no_paging:
+                pages_read += 1
+                if len(result) >= (self.page_limit * page_number) and not no_paging and not whole:
                     return result[self.page_limit * (page_number - 1) : self.page_limit * page_number]
+                if whole and len(result) >= list_picks.MAX_TITLES:
+                    picks.partial = True
+                    break
+                if genre and not whole and not no_paging and (
+                    pages_read >= list_picks.FILL_PAGES or time.time() - started > list_picks.FILL_SECONDS
+                ):
+                    picks.partial = True  # a rare genre: stop looking, the list says so if it found nothing
+                    break
 
+        if whole:
+            if len(result) > list_picks.MAX_TITLES:
+                picks.partial = True
+                result = result[: list_picks.MAX_TITLES]
+            if no_paging:
+                picks.applied = True
+                return list_picks.arrange(result, media_type, genre=False)
+            return list_picks.cut(result, media_type, page_number, self.page_limit, False)[0]
         return result if no_paging else result[self.page_limit * (page_number - 1) :]
 
     def filter_unwatched(self, trakt_list, media_type):

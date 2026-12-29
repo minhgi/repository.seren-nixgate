@@ -307,7 +307,8 @@ class TraktSyncDatabase(trakt_sync.TraktSyncDatabase):
         cache_key = _list_cache_key("shows", [i.get('trakt_id') for i in trakt_list if i.get('trakt_id')], **params)
         cached = list_cache_get(cache_key)
         if cached is not None:
-            return cached
+            # the key ignores the order, and the same titles can be asked for in a new one (Sort by)
+            return MetadataHandler.sort_list_items([i for i in cached if i], trakt_list)
 
         g.log("Fetching show list from sync database and updating", "debug")
         trakt_list = [i for i in trakt_list if i.get("trakt_id")]
@@ -1167,7 +1168,7 @@ class TraktSyncDatabase(trakt_sync.TraktSyncDatabase):
             )
         )
 
-    def get_unfinished_collected_shows(self, page=1):
+    def get_unfinished_collected_shows(self, page=1, force_all=False):
         """
         Returns a list of shows the user has collected but not completed watching
         :param page: Page to request
@@ -1179,7 +1180,9 @@ class TraktSyncDatabase(trakt_sync.TraktSyncDatabase):
         sort = g.get_int_setting("general.sortcollection")
 
         order_by = "ORDER BY collected_at DESC" if sort == 0 else ""
-        limit = f" LIMIT {self.page_limit} OFFSET {self.page_limit * (page - 1)}" if paginate and sort != 1 else ""
+        limit = (
+            f" LIMIT {self.page_limit} OFFSET {self.page_limit * (page - 1)}" if paginate and sort != 1 and not force_all else ""
+        )
 
         query = f"""
             SELECT m.id AS trakt_id, value AS trakt_object

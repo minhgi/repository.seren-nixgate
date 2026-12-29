@@ -61,6 +61,23 @@
 					<control type="toggle"/>
 				</setting>
 			</group>
+			<group id="6" label="31901">
+				<setting id="general.contextmenu.genre" type="boolean" label="31879" help="31880">
+					<level>0</level>
+					<default>false</default>
+					<control type="toggle"/>
+				</setting>
+				<setting id="general.contextmenu.sortby" type="boolean" label="31881" help="31882">
+					<level>0</level>
+					<default>false</default>
+					<control type="toggle"/>
+				</setting>
+				<setting id="general.listpicks.remember" type="boolean" label="31883" help="31884">
+					<level>0</level>
+					<default>false</default>
+					<control type="toggle"/>
+				</setting>
+			</group>
 			<group id="2" label="30592">
 				<setting id="general.flatten.episodes" type="boolean" label="30208" help="31223">
 					<level>0</level>

@@ -5,6 +5,7 @@ from functools import cached_property
 from resources.lib.common.thread_pool import ThreadPoolExecutor
 from resources.lib.modules.globals import g
 from resources.lib.modules import hide_watched_pages
+from resources.lib.modules import list_picks
 
 # Same bound and reason as mdblistMenus._NEXT_UP_SHOW_CAP: every show reaching the episode
 # lookup can trigger a one-time, synchronous cold bootstrap of that show's season list.
@@ -144,11 +145,18 @@ class Menus:
         """Watched movies, newest first, paged like Trakt's My Watched Movies (3.9.136: was one page with no Next Page)."""
         from resources.lib.modules import service_episode_window
 
-        offset = (g.PAGE - 1) * self.page_limit
-        rows = self.simkl_database.get_recent_movies(self.page_limit + 1, offset)
-        has_more = len(rows) > self.page_limit
-        tmdb_ids = [r["tmdb_id"] for r in rows[: self.page_limit]]
-        trakt_list = service_episode_window.order_like(self._resolve(tmdb_ids, "movie"), tmdb_ids)
+        if list_picks.current():  # Genre / Sort by: the whole list first, then the page
+            rows = self.simkl_database.get_recent_movies(self.page_limit, force_all=True)
+            trakt_list, has_more = hide_watched_pages.page_unwatched(
+                hide_watched_pages.id_chunks([r["tmdb_id"] for r in rows], self.page_limit),
+                "movie", g.PAGE, self.page_limit, self._resolve, hide=False,
+            )
+        else:
+            offset = (g.PAGE - 1) * self.page_limit
+            rows = self.simkl_database.get_recent_movies(self.page_limit + 1, offset)
+            has_more = len(rows) > self.page_limit
+            tmdb_ids = [r["tmdb_id"] for r in rows[: self.page_limit]]
+            trakt_list = service_episode_window.order_like(self._resolve(tmdb_ids, "movie"), tmdb_ids)
         if not trakt_list:
             g.cancel_directory()
             return
@@ -393,9 +401,10 @@ class Menus:
             if tmdb_id is not None:
                 tmdb_ids.append(tmdb_id)
 
-        if status == "plantowatch" and hide_watched_pages.enabled():
+        hide = status == "plantowatch" and hide_watched_pages.enabled()
+        if hide or list_picks.current():
             trakt_list, has_more = hide_watched_pages.page_unwatched(
-                hide_watched_pages.id_chunks(tmdb_ids, self.page_limit), "movie", g.PAGE, self.page_limit, self._resolve
+                hide_watched_pages.id_chunks(tmdb_ids, self.page_limit), "movie", g.PAGE, self.page_limit, self._resolve, hide=hide
             )
         else:
             has_more = len(tmdb_ids) > self.page_end
@@ -438,9 +447,10 @@ class Menus:
             if tmdb_id is not None:
                 tmdb_ids.append(tmdb_id)
 
-        if status == "plantowatch" and hide_watched_pages.enabled():
+        hide = status == "plantowatch" and hide_watched_pages.enabled()
+        if hide or list_picks.current():
             trakt_list, has_more = hide_watched_pages.page_unwatched(
-                hide_watched_pages.id_chunks(tmdb_ids, self.page_limit), "show", g.PAGE, self.page_limit, self._resolve
+                hide_watched_pages.id_chunks(tmdb_ids, self.page_limit), "show", g.PAGE, self.page_limit, self._resolve, hide=hide
             )
         else:
             has_more = len(tmdb_ids) > self.page_end

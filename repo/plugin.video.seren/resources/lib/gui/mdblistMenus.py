@@ -9,6 +9,7 @@ import xbmcgui
 from resources.lib.common.thread_pool import ThreadPoolExecutor
 from resources.lib.modules.globals import g
 from resources.lib.modules import hide_watched_pages
+from resources.lib.modules import list_picks
 
 # MDBList's /lists/{listid}/items `sort` enum - key, display-string-id pairs, in the
 # order they're offered in the sort picker. Covers all 25 keys the API documents.
@@ -250,11 +251,18 @@ class Menus:
         """Watched movies, newest first, paged like Trakt's My Watched Movies (3.9.136: was one page with no Next Page)."""
         from resources.lib.modules import service_episode_window
 
-        offset = (g.PAGE - 1) * self.page_limit
-        rows = self.mdblist_database.get_recent_movies(self.page_limit + 1, offset)
-        has_more = len(rows) > self.page_limit
-        tmdb_ids = [r["tmdb_id"] for r in rows[: self.page_limit]]
-        trakt_list = service_episode_window.order_like(self._resolve(tmdb_ids, "movie"), tmdb_ids)
+        if list_picks.current():  # Genre / Sort by: the whole list first, then the page
+            rows = self.mdblist_database.get_recent_movies(self.page_limit, force_all=True)
+            trakt_list, has_more = hide_watched_pages.page_unwatched(
+                hide_watched_pages.id_chunks([r["tmdb_id"] for r in rows], self.page_limit),
+                "movie", g.PAGE, self.page_limit, self._resolve, hide=False,
+            )
+        else:
+            offset = (g.PAGE - 1) * self.page_limit
+            rows = self.mdblist_database.get_recent_movies(self.page_limit + 1, offset)
+            has_more = len(rows) > self.page_limit
+            tmdb_ids = [r["tmdb_id"] for r in rows[: self.page_limit]]
+            trakt_list = service_episode_window.order_like(self._resolve(tmdb_ids, "movie"), tmdb_ids)
         if not trakt_list:
             g.cancel_directory()
             return
@@ -950,8 +958,15 @@ class Menus:
             if value:
                 query_params[key] = value
 
-        if hide_watched_pages.enabled():
-            # Hide Watched: the list is read from its start, page after page, until the page asked for is full of titles that are left
+        hide = hide_watched_pages.enabled()
+        picks = list_picks.current()
+        if hide or picks:
+            # Hide Watched: the list is read from its start, page after page, until the page asked for is full of titles that are left.
+            # Genre / Sort by read it the same way, to its end, in larger steps.
+            step = list_picks.MAX_TITLES if picks else self.page_limit
+            if picks:
+                query_params["limit"] = step
+
             def _server_pages():
                 server_offset = 0
                 while True:
@@ -967,10 +982,14 @@ class Menus:
                     yield [item["id"] for item in raw if item.get("id")]
                     if not raw or reply.headers.get("X-Has-More", "").lower() != "true":
                         return
-                    server_offset += self.page_limit
+                    server_offset += step
+
+            def _page_sized():  # _resolve looks up one chunk at a time, inside its time limit
+                for ids in _server_pages():
+                    yield from hide_watched_pages.id_chunks(ids, self.page_limit)
 
             trakt_list, has_more = hide_watched_pages.page_unwatched(
-                _server_pages(), mdb_media_type, g.PAGE, self.page_limit, self._resolve
+                _page_sized(), mdb_media_type, g.PAGE, self.page_limit, self._resolve, hide=hide
             )
             if not trakt_list:
                 g.cancel_directory()
@@ -1295,9 +1314,10 @@ class Menus:
 
         page_start = (g.PAGE - 1) * self.page_limit
         page_end = g.PAGE * self.page_limit
-        if hide_watched_pages.enabled():
+        hide = hide_watched_pages.enabled()
+        if hide or list_picks.current():
             trakt_list, has_more = hide_watched_pages.page_unwatched(
-                hide_watched_pages.id_chunks(tmdb_ids, self.page_limit), media_type, g.PAGE, self.page_limit, self._resolve
+                hide_watched_pages.id_chunks(tmdb_ids, self.page_limit), media_type, g.PAGE, self.page_limit, self._resolve, hide=hide
             )
         else:
             has_more = len(tmdb_ids) > page_end
@@ -1331,8 +1351,9 @@ class Menus:
         idioms in one file is intentional, not an inconsistency to fix: each endpoint's
         actual contract dictates which one applies.
         """
-        offset = (g.PAGE - 1) * self.page_limit
-        response = self.mdblist_api.get_json("sync/dropped", offset=offset, limit=self.page_limit) or {}
+        picks = list_picks.current()  # Genre / Sort by: the whole list first, then the page
+        offset = 0 if picks else (g.PAGE - 1) * self.page_limit
+        response = self.mdblist_api.get_json("sync/dropped", offset=offset, limit=1000 if picks else self.page_limit) or {}
 
         tmdb_ids = []
         for entry in response.get("shows") or []:
@@ -1350,7 +1371,12 @@ class Menus:
                 description=g.get_language_string(31548),
                 menu_item=g.create_icon_dict("shows_watched", g.ICONS_PATH),
             )
-        trakt_list = self._resolve(tmdb_ids, "show")
+        if picks:
+            trakt_list, has_more = hide_watched_pages.page_unwatched(
+                hide_watched_pages.id_chunks(tmdb_ids, self.page_limit), "show", g.PAGE, self.page_limit, self._resolve, hide=False
+            )
+        else:
+            trakt_list = self._resolve(tmdb_ids, "show")
         if not trakt_list:
             g.cancel_directory()
             return
@@ -1434,9 +1460,10 @@ class Menus:
 
         page_start = (g.PAGE - 1) * self.page_limit
         page_end = g.PAGE * self.page_limit
-        if hide_watched_pages.enabled():
+        hide = hide_watched_pages.enabled()
+        if hide or list_picks.current():
             trakt_list, has_more = hide_watched_pages.page_unwatched(
-                hide_watched_pages.id_chunks(tmdb_ids, self.page_limit), media_type, g.PAGE, self.page_limit, self._resolve
+                hide_watched_pages.id_chunks(tmdb_ids, self.page_limit), media_type, g.PAGE, self.page_limit, self._resolve, hide=hide
             )
         else:
             has_more = len(tmdb_ids) > page_end

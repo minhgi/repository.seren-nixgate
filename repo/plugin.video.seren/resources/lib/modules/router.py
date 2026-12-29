@@ -47,6 +47,9 @@ def _func(module_path, func_name, arg_key=None):
 # ---------------------------------------------------------------------------
 
 _ROUTE_TABLE = {
+    # --- Genre / Sort by on a movie or show list ---
+    "pickListGenre":          _func("resources.lib.modules.list_picks", "pick_genre"),
+    "pickListSort":           _func("resources.lib.modules.list_picks", "pick_sort"),
     # --- Movie menus ---
     "moviesHome":           _menu("resources.lib.gui.movieMenus", "discover_movies"),
     "moviesUpdated":        _menu("resources.lib.gui.movieMenus", "movies_updated"),
@@ -341,9 +344,11 @@ def dispatch(params):
 
     g.log(f"Seren, Running Path - {g.REQUEST_PARAMS}")
 
+    from resources.lib.modules import list_picks
     from resources.lib.modules import watch_stamp
 
     watch_stamp.begin(None, None)  # a reused interpreter never carries the previous run's stamp over
+    list_picks.begin(g.REQUEST_PARAMS)  # nor the previous list's Genre / Sort by
 
     # Home menu (no action)
     if action is None:

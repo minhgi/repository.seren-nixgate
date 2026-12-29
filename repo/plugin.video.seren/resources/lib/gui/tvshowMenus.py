@@ -8,6 +8,7 @@ import xbmcplugin
 from resources.lib.common import tools
 from resources.lib.indexers import trakt_auth_guard
 from resources.lib.modules.globals import g
+from resources.lib.modules import list_picks
 from resources.lib.modules.metadataHandler import MetadataHandler
 
 _PERIOD_ENDPOINTS = frozenset({"played", "watched", "collected", "favorited"})
@@ -593,13 +594,17 @@ class Menus:
     def my_shows_collection(self):
         no_paging = not g.get_bool_setting("general.paginatecollection")
         sort = "title" if g.get_int_setting("general.sortcollection") == 1 else False
-        trakt_list = self.shows_database.get_collected_shows(g.PAGE)
+        picks = list_picks.current() if not no_paging else None  # Genre / Sort by: the whole list first, then the page
+        trakt_list = self.shows_database.get_collected_shows(g.PAGE, force_all=True) if picks else self.shows_database.get_collected_shows(g.PAGE)
         if sort == "title" and not no_paging:
             trakt_list = sorted(
                 trakt_list, key=lambda k: tools.SORT_TOKEN_REGEX.sub("", k["trakt_object"]["info"].get('title').lower())
             )
-            offset = (g.PAGE - 1) * self.page_limit
-            trakt_list = trakt_list[offset : offset + self.page_limit]
+            if not picks:
+                offset = (g.PAGE - 1) * self.page_limit
+                trakt_list = trakt_list[offset : offset + self.page_limit]
+        if picks:
+            trakt_list, _ = list_picks.cut(trakt_list, "shows", g.PAGE, self.page_limit, False)
         self.list_builder.show_list_builder(
             trakt_list, no_paging=no_paging, sort=sort, hide_watched=False
         )
@@ -693,7 +698,8 @@ class Menus:
             # shows fully watched). Surface the Restore action instead of dead-ending the
             # screen, since restoring is exactly what a user in that state needs to reach.
             if hide_watched and g.PAGE == 1 and show_restore:
-                g.notification(g.ADDON_NAME, g.get_language_string(31528))
+                if not list_picks.empty_row():  # with a genre picked, the list's own row says why it is empty
+                    g.notification(g.ADDON_NAME, g.get_language_string(31528))
                 g.add_directory_item(
                     g.get_language_string(31480),
                     action="traktDroppedShowsRestore",
@@ -784,13 +790,17 @@ class Menus:
     def my_show_progress(self):
         no_paging = not g.get_bool_setting("general.paginatecollection")
         sort = "title" if g.get_int_setting("general.sortcollection") == 1 else False
-        trakt_list = self.shows_database.get_unfinished_collected_shows(g.PAGE)
+        picks = list_picks.current() if not no_paging else None  # Genre / Sort by: the whole list first, then the page
+        trakt_list = self.shows_database.get_unfinished_collected_shows(g.PAGE, force_all=True) if picks else self.shows_database.get_unfinished_collected_shows(g.PAGE)
         if sort == "title" and not no_paging:
             trakt_list = sorted(
                 trakt_list, key=lambda k: tools.SORT_TOKEN_REGEX.sub("", k["trakt_object"]["info"].get('title').lower())
             )
-            offset = (g.PAGE - 1) * self.page_limit
-            trakt_list = trakt_list[offset : offset + self.page_limit]
+            if not picks:
+                offset = (g.PAGE - 1) * self.page_limit
+                trakt_list = trakt_list[offset : offset + self.page_limit]
+        if picks:
+            trakt_list, _ = list_picks.cut(trakt_list, "shows", g.PAGE, self.page_limit, g.get_bool_setting("general.hideWatched"))
         self.list_builder.show_list_builder(trakt_list, no_paging=no_paging, sort=sort)
 
     @trakt_auth_guard
@@ -988,6 +998,9 @@ class Menus:
                 hide_unaired=False,
             )
             if not trakt_list:
+                picks = list_picks.current()
+                if picks and picks.read_ok:
+                    break  # the right name, and the picked genre left nothing
                 continue
             else:
                 break

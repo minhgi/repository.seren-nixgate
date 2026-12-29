@@ -7,6 +7,7 @@ import xbmcplugin
 from resources.lib.common import tools
 from resources.lib.database.trakt_sync import movies
 from resources.lib.database.trakt_sync import shows
+from resources.lib.modules import list_picks
 from resources.lib.modules import watch_stamp
 from resources.lib.modules.globals import g
 
@@ -137,7 +138,23 @@ class ListBuilder:
         if g.PLUGIN_HANDLE < 0:
             return
 
-        if len(trakt_list) == 0:
+        # Genre / Sort by (modules/list_picks.py): lists not already handled as a whole are filtered and ordered here, page by page
+        rows_before = len(trakt_list)
+        picks = list_picks.current() if content_type in (g.CONTENT_MOVIE, g.CONTENT_SHOW) else None
+        if picks and not picks.applied:
+            trakt_list = [i for i in trakt_list if i]
+            if trakt_list:
+                picks.read_ok = True
+            trakt_list = list_picks.arrange(
+                trakt_list, "movies" if content_type == g.CONTENT_MOVIE else "shows", genre=not picks.genre_done
+            )
+            if picks.genre and not picks.genre_done and not params.get("no_paging"):
+                more = params.get("force_next_page")
+                if (rows_before >= self.page_limit) if more is None else more:
+                    picks.partial = True  # only the pages looked at were filtered
+        empty = list_picks.empty_row(content_type) if picks and len(trakt_list) == 0 else None
+
+        if len(trakt_list) == 0 and not empty:
             g.log("We received no titles to build a list", "warning")
             g.cancel_directory()
             return
@@ -157,6 +174,10 @@ class ListBuilder:
         params.pop("hide_watched", None)
         params.pop("ignore_cache", None)
 
+        if picks and picks.sort:
+            sort = False  # Kodi's own title sort would undo the pick
+        entries = list_picks.menu_entries(content_type)
+
         try:
             params["bulk_add"] = True
             list_items = [
@@ -165,7 +186,7 @@ class ListBuilder:
                     action=action,
                     menu_item=item,
                     action_args=item.get("args"),
-                    cm=self._cast_cm(item),
+                    cm=self._cast_cm(item) + entries,
                     **params,
                 )
                 for item in self._post_process_list(trakt_list, prepend_date, mixed_list)
@@ -179,12 +200,23 @@ class ListBuilder:
         except Exception as e:
             g.log_stacktrace()
             if not smart_play:
+                list_picks.failed()
                 g.cancel_directory(silent=True)
             raise e
 
         finally:
             if not smart_play:
-                paginate = len(list_items) >= self.page_limit if force_next_page is None else force_next_page
+                if empty:  # the genre left nothing on this page: say so, with a way back to the picker
+                    label, row, row_cm = empty
+                    g.add_directory_item(label, cm=row_cm, **row)
+                if picks and picks.has_more is not None:
+                    paginate = picks.has_more
+                elif force_next_page is not None:
+                    paginate = force_next_page
+                elif picks and picks.genre and not picks.genre_done:
+                    paginate = rows_before >= self.page_limit  # the filter shortened the page, not the list
+                else:
+                    paginate = len(list_items) >= self.page_limit
                 has_next_page = (
                     not (g.FROM_WIDGET and g.get_bool_setting("general.widget.hide_next"))
                     and not no_paging
