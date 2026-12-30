@@ -1,3 +1,7 @@
+[B]4.0.1[/B]
+[FIX] MDBList marked a title watched when it was paused or resumed at 80% or later, even with a higher watched mark set in Seren; Seren's own mark now decides.
+[FIX] Cross-Service Sync no longer copies resume points of 80% or more to MDBList, which took them as watched.
+
 [B]4.0.0[/B]
 [FIX] A source list prepared for the next episode is now also used when that episode is started from TMDb Helper within the hour, instead of searching again.
 [FIX] The extra titles TMDb Helper sends for Asian shows and movies are remembered per title, so the pre-scrape and prefetch search with the right ones.

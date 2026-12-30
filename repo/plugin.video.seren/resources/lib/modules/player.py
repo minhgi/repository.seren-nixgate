@@ -1068,6 +1068,10 @@ class SerenPlayer(xbmc.Player):
             }
         return None
 
+    def _mdblist_mark(self):
+        """min_progress of a start / pause: the user's own watched mark. Without it MDBList marks the item watched when either arrives at 80% or more."""
+        return min(max(int(self.mdblist_playCountMinimumPercent or 0), 80), 100)
+
     def _mdblist_start_watching(self, re_scrobble=False):
         """scrobble/start for MDBList (3.9.133), like Trakt and Simkl send at the start of playback and when a paused video resumes.
         Never from a seek callback: mdblist.apib lists only 'playback begins / resumes from pause / un-paused' as start events and
@@ -1090,7 +1094,7 @@ class SerenPlayer(xbmc.Player):
         post_data = self._build_mdblist_object()
         if post_data is not None and time.time() - self.last_attempted_mdblist_start >= 5:
             try:
-                self._notice_post("mdblist", self._mdblist_api.post, "scrobble/start", post_data)
+                self._notice_post("mdblist", self._mdblist_api.post, "scrobble/start", post_data, min_progress=self._mdblist_mark())
             except Exception:
                 g.log_stacktrace()
             finally:
@@ -1140,7 +1144,7 @@ class SerenPlayer(xbmc.Player):
             if (pause_time := time.time() - self.last_attempted_mdblist_pause) < 5:
                 g.log(f"MDBList scrobble/pause repeat called: {pause_time}s", "warning")
             try:
-                response = self._notice_post("mdblist", self._mdblist_api.post, "scrobble/pause", post_data)
+                response = self._notice_post("mdblist", self._mdblist_api.post, "scrobble/pause", post_data, min_progress=self._mdblist_mark())
             except Exception:
                 g.log_stacktrace()
                 return

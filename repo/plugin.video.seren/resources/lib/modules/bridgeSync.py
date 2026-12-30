@@ -164,6 +164,7 @@ _RESUME_FAIL_RUNS = 2  # a Simkl resume point refused on this many runs in a row
 _RESUME_FAIL_SECONDS = 86400  # ... unless Trakt's copy of it changes (a title Simkl does not know answers 404 every time)
 _MIRROR_TOLERANCE = 2.0  # percent: a resume point within this of the other service's is the same point (a copy is stamped "now" on arrival)
 _MIRROR_MIN, _MIRROR_MAX = 4.0, 96.0  # percent: a resume point outside this is not mirrored (just started / as good as finished)
+_MDB_RESUME_BELOW = 80.0  # percent: MDBList marks a title watched when a pause arrives at this or more, so such a resume point is not sent to it
 _SEASON_TOLERANCE = 2  # episodes a season may differ by between TMDb and Simkl before the numbering is called different
 _PAGE_CAP = 200  # safety cap on Trakt pages per read
 _READ_TIMEOUT = 30  # seconds: a full-library page is far bigger than the 10 s default request budget was sized for
@@ -3611,6 +3612,14 @@ class _Bridge(BridgeExtra):
             book[key] = [row["paused_at"] or "", 1, now]
 
     @staticmethod
+    def _mdb_resume_ok(progress):
+        """False for a resume point MDBList would take as a finished play (compared as it is sent: rounded to 2 decimals)."""
+        try:
+            return round(float(progress), 2) < _MDB_RESUME_BELOW
+        except (TypeError, ValueError):
+            return True  # not a number: the posting code deals with it as before
+
+    @staticmethod
     def _resume_due(have, paused_at):
         """Whether a Trakt resume point should go to a target. `have` is the paused_at of the target's resume point for
         the item (None = it has none, False = it has one without a time)."""
@@ -3905,8 +3914,10 @@ class _Bridge(BridgeExtra):
             except (ValueError, OverflowError):
                 return now
 
-        def due(point, have, key_str):
+        def due(point, have, key_str, to_mdb=False):
             progress, at = point
+            if to_mdb and not self._mdb_resume_ok(progress):
+                return False
             if not (low <= progress <= high) or resumeCleared.is_cleared(resumeCleared.load(), key_str, at):
                 return False
             if have is None:
@@ -3954,12 +3965,12 @@ class _Bridge(BridgeExtra):
         to_simkl.extend(simkl_eps.values())
         for key, point in sp.items():  # Simkl -> MDBList
             if key[0] == "movie":
-                if key[1] not in trakt_movies and due(point, mp.get(key), f"m:{key[1]}") and not finished("movie", str(key[1]), point[1]):
+                if key[1] not in trakt_movies and due(point, mp.get(key), f"m:{key[1]}", True) and not finished("movie", str(key[1]), point[1]):
                     row = self._mirror_row(key, point)
                     if row:
                         to_mdb.append(row)
                         chosen.add(f"m:{key[1]}")
-            elif key[1:] not in trakt_eps and due(point, mp.get(key), f"e:{key[1]}:{key[2]}:{key[3]}") and not finished(
+            elif key[1:] not in trakt_eps and due(point, mp.get(key), f"e:{key[1]}:{key[2]}:{key[3]}", True) and not finished(
                 "episode", f"{key[1]}:{key[2]}:{key[3]}", point[1]
             ):
                 if self._simkl_numbering_ok(key[1], key[2], key[3]):
@@ -4179,7 +4190,8 @@ class _Bridge(BridgeExtra):
             due = [
                 r
                 for r in rows
-                if not self._finished_elsewhere(r, threshold) and self._resume_due(mdb_have.get(r["mdb_have"]), r["paused_at"])
+                if self._mdb_resume_ok(r["progress"]) and not self._finished_elsewhere(r, threshold)
+                and self._resume_due(mdb_have.get(r["mdb_have"]), r["paused_at"])
             ]
             due.extend(mirror_mdb)
             # A point MDBList answered with action 'skip' (it ignores a pause shortly after a watched mark and keeps nothing) on
