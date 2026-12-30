@@ -1,3 +1,5 @@
+import datetime
+
 import xbmc
 import xbmcgui
 
@@ -321,6 +323,28 @@ def _reopen_watch_account(marker, signed_in_row, authorize_row):
     g.open_addon_settings(3, signed_in_row if g.get_setting(marker) else authorize_row)
 
 
+def _share_tmdbhelper_titles(action, action_args):
+    """Remember the extra titles a TMDb Helper launch brings for its show or movie, and give them to the requests that
+    come without them (pre-scrape, playlist, prefetch), so all of them search, and save their list, under the same titles.
+    """
+    if action not in ("getSources", "preScrape", "refreshTorrentCache") or not isinstance(action_args, dict):
+        return
+    is_movie = action_args.get("mediatype") == g.MEDIA_MOVIE
+    item_id = action_args.get("trakt_id" if is_movie else "trakt_show_id")
+    if not item_id:
+        return
+    key = f"seren.tmdbhelper_titles.{'movie' if is_movie else 'show'}.{item_id}"
+    try:
+        if action_args.get("tmdbhelper_aliases"):
+            g.CACHE.set(key, action_args["tmdbhelper_aliases"], expiration=datetime.timedelta(days=30))
+        else:
+            known = g.CACHE.get(key)
+            if isinstance(known, list) and known:
+                action_args["tmdbhelper_aliases"] = known
+    except Exception as e:
+        g.log(f"TMDb Helper titles could not be shared: {e}", "warning")
+
+
 def dispatch(params):
     url = params.get("url")
     action = params.get("action")
@@ -348,6 +372,7 @@ def dispatch(params):
                 action_args['tmdbhelper_aliases'] = decoded
         except (json.JSONDecodeError, TypeError, ValueError):
             pass
+    _share_tmdbhelper_titles(action, action_args)
 
     g.log(f"Seren, Running Path - {g.REQUEST_PARAMS}")
 

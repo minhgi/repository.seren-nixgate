@@ -872,6 +872,17 @@ class MemCache(CacheBase):
         super().close()
 
 
+def _sources_identity(args):
+    """What a saved source list belongs to: the item and the extra titles it was searched with, not the shape of the
+    request (TMDb Helper, a Seren list, the playlist and the pre-scrape each send different action_args for one episode).
+    """
+    item = args[0] if args else None
+    if not (isinstance(item, dict) and item.get("mediatype") and item.get("trakt_id")):
+        return args
+    titles = item.get("tmdbhelper_aliases") or []
+    return item["mediatype"], str(item["trakt_id"]), sorted({str(title) for title in titles})
+
+
 def use_cache(cache_hours=12):
     """
     Ease of use decorator to automate caching of method calls
@@ -924,14 +935,16 @@ def use_cache(cache_hours=12):
             cache_str = "{}.{}.{}.{}".format(
                 method_class.__class__.__name__,
                 func.__name__,
-                tools.md5_hash(args[1:]),
+                tools.md5_hash(_sources_identity(args[1:]) if func.__name__ == "get_sources" else args[1:]),
                 tools.md5_hash(kwargs_cache_value),
             )
             cached_data = CacheBase.NOT_CACHED if overwrite_cache else g.CACHE.get(cache_str, checksum=checksum)
 
             if cached_data == CacheBase.NOT_CACHED:
                 fresh_result = func(*args, **kwargs)
-                if func.__name__ == "get_sources" and (not fresh_result or len(fresh_result[1]) == 0):
+                if func.__name__ == "get_sources" and (
+                    not fresh_result or len(fresh_result[1]) == 0 or method_class.not_worth_saving(fresh_result)
+                ):
                     return fresh_result
                 # A failed resolve (None) must not be cached: with the playback watchdog off, the pre-scrape's
                 # failure would otherwise be replayed as a failure when the real episode play reuses this same

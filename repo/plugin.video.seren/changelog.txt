@@ -1,3 +1,7 @@
+[B]4.0.0[/B]
+[FIX] A source list prepared for the next episode is now also used when that episode is started from TMDb Helper within the hour, instead of searching again.
+[FIX] The extra titles TMDb Helper sends for Asian shows and movies are remembered per title, so the pre-scrape and prefetch search with the right ones.
+
 [B]3.9.388[/B]
 [FIX] A renewed MDbList sign-in is now saved again when only part of it was written.
 

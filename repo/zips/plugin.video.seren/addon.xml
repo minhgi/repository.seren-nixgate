@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.seren" version="3.9.388" name="Seren" provider-name="Nixgates">
+<addon id="plugin.video.seren" version="4.0.0" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -66,7 +66,11 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>            Changelog 3.9.388
+        <news>            Changelog 4.0.0
+[FIX] A source list prepared for the next episode is now also used when that episode is started from TMDb Helper within the hour, instead of searching again.
+[FIX] The extra titles TMDb Helper sends for Asian shows and movies are remembered per title, so the pre-scrape and prefetch search with the right ones.
+
+            Changelog 3.9.388
 [FIX] A renewed MDbList sign-in is now saved again when only part of it was written.
 
             Changelog 3.9.387

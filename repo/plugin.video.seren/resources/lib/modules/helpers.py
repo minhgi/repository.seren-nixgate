@@ -184,6 +184,19 @@ class SourcesHelper:
         return result
 
     @staticmethod
+    def not_worth_saving(result):
+        """True for a pre-scrape list with no source that passes the filters: the start must search again (with the full
+        scrape fallback, which a pre-scrape never runs) instead of getting this list for an hour."""
+        if (g.REQUEST_PARAMS or {}).get("action") != "preScrape":
+            return False
+        try:
+            sources = [s for s in result[1] if not s.get("_doubtful_pack")]  # as Sources._count_passing
+            return not any(True for _ in SourceSorter(result[2]).filter_sources(sources))
+        except Exception as e:
+            g.log(f"Pre-scrape list check failed: {e}", "warning")
+            return False
+
+    @staticmethod
     def _merge_sources(first, second):
         """Everything in the second list, plus what only the first one has."""
         def identity(source):

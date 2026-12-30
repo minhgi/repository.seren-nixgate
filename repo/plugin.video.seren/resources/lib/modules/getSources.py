@@ -2653,21 +2653,20 @@ class Sources:
                 tmdb_alt_titles = [a for a in simple_info['show_aliases'] if isinstance(a, str)]
 
                 # 1. Merge aliases passed from TMDb Helper
-                # Primary: window property (reliable — bypasses URL encoding pipeline)
-                # Fallback: action_args (for player JSONs with {aliases_urlencoded} template var)
-                tmdbhelper_aliases = []
-                try:
-                    import xbmcgui
-                    _aliases_prop = xbmcgui.Window(10000).getProperty('TMDbHelper.AsianDramaAliases')
-                    if _aliases_prop:
-                        import json as _json
-                        _decoded = _json.loads(_aliases_prop)
-                        if isinstance(_decoded, list) and _decoded:
-                            tmdbhelper_aliases = _decoded
-                except Exception:
-                    pass
+                # Primary: this request's action_args (dispatch() fills in the titles remembered for this show)
+                # Fallback: window property (not tied to a show: it may still hold another show's titles)
+                tmdbhelper_aliases = (info.get('action_args') or {}).get('tmdbhelper_aliases') or []
                 if not tmdbhelper_aliases:
-                    tmdbhelper_aliases = info.get('action_args', {}).get('tmdbhelper_aliases', [])
+                    try:
+                        import xbmcgui
+                        _aliases_prop = xbmcgui.Window(10000).getProperty('TMDbHelper.AsianDramaAliases')
+                        if _aliases_prop:
+                            import json as _json
+                            _decoded = _json.loads(_aliases_prop)
+                            if isinstance(_decoded, list) and _decoded:
+                                tmdbhelper_aliases = _decoded
+                    except Exception:
+                        pass
                 for alias in tmdbhelper_aliases:
                     if alias and alias not in simple_info['show_aliases'] and alias.lower() != simple_info['show_title'].lower():
                         simple_info['show_aliases'].append(alias)
@@ -2847,21 +2846,20 @@ class Sources:
                 and g.get_bool_setting('general.smartSearch.asiandrama', True)):
             try:
                 # 1. Merge aliases passed from TMDb Helper
-                # Primary: window property (reliable — bypasses URL encoding pipeline)
-                # Fallback: action_args (for player JSONs with {aliases_urlencoded} template var)
-                tmdbhelper_aliases = []
-                try:
-                    import xbmcgui
-                    _aliases_prop = xbmcgui.Window(10000).getProperty('TMDbHelper.AsianDramaAliases')
-                    if _aliases_prop:
-                        import json as _json
-                        _decoded = _json.loads(_aliases_prop)
-                        if isinstance(_decoded, list) and _decoded:
-                            tmdbhelper_aliases = _decoded
-                except Exception:
-                    pass
+                # Primary: this request's action_args (dispatch() fills in the titles remembered for this movie)
+                # Fallback: window property (not tied to a movie: it may still hold another item's titles)
+                tmdbhelper_aliases = (info.get('action_args') or {}).get('tmdbhelper_aliases') or []
                 if not tmdbhelper_aliases:
-                    tmdbhelper_aliases = info.get('action_args', {}).get('tmdbhelper_aliases', [])
+                    try:
+                        import xbmcgui
+                        _aliases_prop = xbmcgui.Window(10000).getProperty('TMDbHelper.AsianDramaAliases')
+                        if _aliases_prop:
+                            import json as _json
+                            _decoded = _json.loads(_aliases_prop)
+                            if isinstance(_decoded, list) and _decoded:
+                                tmdbhelper_aliases = _decoded
+                    except Exception:
+                        pass
                 for alias in tmdbhelper_aliases:
                     if alias and alias not in simple_info['aliases'] and alias.lower() != simple_info['title'].lower():
                         simple_info['aliases'].append(alias)
