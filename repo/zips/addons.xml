@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="4.0.3" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="4.0.4" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -204,7 +204,10 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>Changelog 4.0.3
+        <news>Changelog 4.0.4
+[FIX] A Trakt list sorted by title, date added or rank no longer fails to open when a value is missing on Trakt.
+
+Changelog 4.0.3
 [FIX] A Trakt list sorted by runtime, votes, percentage or popularity no longer fails to open when a title has no such value on Trakt.
 
 Changelog 4.0.2

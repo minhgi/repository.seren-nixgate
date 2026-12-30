@@ -1005,9 +1005,9 @@ class TraktAPI(ApiBase):
             return items
 
         if sort_by == "added":
-            items = sorted(items, key=lambda x: x.get("listed_at"))
+            items = sorted(items, key=lambda x: x.get("listed_at") or "")
         elif sort_by == "rank":
-            items = sorted(items, key=lambda x: x.get("rank"))
+            items = sorted(items, key=lambda x: x.get("rank") or 0)
         elif sort_by == "title":
             items = sorted(items, key=self._title_sorter)
         elif sort_by == "released":
@@ -1046,7 +1046,7 @@ class TraktAPI(ApiBase):
 
     @staticmethod
     def _title_sorter(item):
-        return tools.SORT_TOKEN_REGEX.sub("", item[item["type"]].get("title", "").lower())
+        return tools.SORT_TOKEN_REGEX.sub("", (item[item["type"]].get("title") or "").lower())
 
     @staticmethod
     def _released_sorter(item):

@@ -1,3 +1,6 @@
+[B]4.0.4[/B]
+[FIX] A Trakt list sorted by title, date added or rank no longer fails to open when a value is missing on Trakt.
+
 [B]4.0.3[/B]
 [FIX] A Trakt list sorted by runtime, votes, percentage or popularity no longer fails to open when a title has no such value on Trakt.
 
