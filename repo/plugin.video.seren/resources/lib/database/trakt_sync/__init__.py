@@ -843,11 +843,16 @@ class TraktSyncDatabase(Database):
         get = MetadataHandler.get_trakt_info
 
         if missing_season_ids := [i for i in to_insert if not i.get("trakt_season_id")]:
-            predicate = " OR ".join(
-                [f"(trakt_show_id={get(i, 'trakt_show_id')} AND season={get(i, 'season')})" for i in missing_season_ids]
-            )
-            season_ids = self.fetchall(f"SELECT trakt_show_id, trakt_id, season FROM seasons WHERE {predicate}")
-            season_ids = {f"{i['trakt_show_id']}-{i['season']}": i["trakt_id"] for i in season_ids}
+            # SQLite refuses a WHERE clause about 1000 terms deep: ask once per season, in blocks
+            terms = list(dict.fromkeys(
+                f"(trakt_show_id={get(i, 'trakt_show_id')} AND season={get(i, 'season')})" for i in missing_season_ids
+            ))
+            season_ids = {}
+            for offset in range(0, len(terms), 500):
+                rows = self.fetchall(
+                    f"SELECT trakt_show_id, trakt_id, season FROM seasons WHERE {' OR '.join(terms[offset:offset + 500])}"
+                )
+                season_ids.update({f"{i['trakt_show_id']}-{i['season']}": i["trakt_id"] for i in rows})
             for i in to_insert:
                 i["trakt_season_id"] = season_ids.get(f"{get(i, 'trakt_show_id')}-{get(i, 'season')}")
 

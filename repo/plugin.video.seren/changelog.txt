@@ -1,3 +1,6 @@
+[B]4.0.6[/B]
+[FIX] Saving more than about 1,000 episodes that arrive without season details no longer fails.
+
 [B]4.0.5[/B]
 [NEW] The WeTrakr manager now has Unwatched Seasons and Unwatched Episodes, as the Trakt and MDBList managers do.
 
