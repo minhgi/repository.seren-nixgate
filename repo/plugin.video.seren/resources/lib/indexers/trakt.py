@@ -1013,16 +1013,16 @@ class TraktAPI(ApiBase):
         elif sort_by == "released":
             items = sorted(items, key=self._released_sorter)
         elif sort_by == "runtime":
-            items = sorted(items, key=lambda x: x[x["type"]].get("runtime"))
+            items = sorted(items, key=lambda x: self._number_sorter(x, "runtime"))
         elif sort_by == "popularity":
             items = sorted(
                 items,
-                key=lambda x: float(x[x["type"]].get("rating", 0) * int(x[x["type"]].get("votes", 0))),
+                key=lambda x: self._number_sorter(x, "rating") * self._number_sorter(x, "votes"),
             )
         elif sort_by == "votes":
-            items = sorted(items, key=lambda x: x[x["type"]].get("votes"))
+            items = sorted(items, key=lambda x: self._number_sorter(x, "votes"))
         elif sort_by == "percentage":
-            items = sorted(items, key=lambda x: x[x["type"]].get("rating"))
+            items = sorted(items, key=lambda x: self._number_sorter(x, "rating"))
         elif sort_by == "random":
             import random
 
@@ -1038,6 +1038,11 @@ class TraktAPI(ApiBase):
             items.reverse()
 
         return items
+
+    @staticmethod
+    def _number_sorter(item, field):
+        # Trakt has no value for some titles (null or left out): they count as 0, as in TMDb Helper
+        return item[item["type"]].get(field) or 0
 
     @staticmethod
     def _title_sorter(item):

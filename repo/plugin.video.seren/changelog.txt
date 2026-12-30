@@ -1,3 +1,6 @@
+[B]4.0.3[/B]
+[FIX] A Trakt list sorted by runtime, votes, percentage or popularity no longer fails to open when a title has no such value on Trakt.
+
 [B]4.0.2[/B]
 [NEW] Tools > Sync Tools > Clean up MDBList In Progress: lists finished titles still shown as in progress and removes the ones you tick.
 [FIX] Logins, tokens and keys (the Easynews login among them) are no longer written to the Kodi log by Seren.
