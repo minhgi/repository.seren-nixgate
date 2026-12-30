@@ -91,6 +91,84 @@ def force_all_sync():
         run_bridge_sync(force=True)
 
 
+def clean_mdblist_progress():
+    """Clean up MDBList In Progress: remove the resume points of titles already watched. The list is shown first, and
+    nothing is removed unless MDBList's resume points and the whole watched history could be read."""
+    if "mdblist" not in configured_providers():
+        return
+
+    from resources.lib.indexers.mdblist import MDBListAPI
+    from resources.lib.modules import playback_cleanup
+
+    from resources.lib.modules import bridgeSync
+
+    if bridgeSync.is_running():
+        xbmcgui.Dialog().ok(g.get_language_string(31903), g.get_language_string(31910))
+        return
+
+    def fetch(*path, **query):
+        return api.get_json("/".join(path), **query)
+
+    api = MDBListAPI()
+    title = g.get_language_string(31903)
+    g.show_busy_dialog()
+    try:
+        found = playback_cleanup.find(fetch)
+    finally:
+        g.close_busy_dialog()
+    if found is None:
+        xbmcgui.Dialog().ok(title, g.get_language_string(31905))
+        return
+    if not found:
+        xbmcgui.Dialog().ok(title, g.get_language_string(31906))
+        return
+
+    labels = [f"{item['title']}  ({item['progress']:.0f}%)" for item in found]
+    picked = xbmcgui.Dialog().multiselect(g.get_language_string(31907), labels, preselect=playback_cleanup.preticked(found))
+    if not picked:
+        return
+    if not xbmcgui.Dialog().yesno(title, g.get_language_string(31908).format(len(picked))):
+        return
+
+    g.show_busy_dialog()
+    try:
+        still = playback_cleanup.unchanged(fetch, [found[index] for index in picked])
+        removed = sum(1 for item in still or [] if _clear_mdblist_resume_point(api, item))
+    finally:
+        g.close_busy_dialog()
+    g.log(f"MDBList clean up: {len(found)} finished, {len(picked)} chosen, {removed} removed", "info")
+    xbmcgui.Dialog().ok(title, g.get_language_string(31909).format(removed, len(picked)))
+    g.container_refresh()
+    g.trigger_widget_refresh()  # last: it waits for the Home window
+
+
+def _clear_mdblist_resume_point(api, item):
+    """POST /scrobble/clear for one entry of playback_cleanup.find(). True when MDBList accepted it. The local
+    resume point goes too, unless another one of the same title is being kept."""
+    try:
+        response = api.post("scrobble/clear", {"id": item["id"]})
+    except Exception as e:
+        g.log(f"MDBList clean up: not removed - {type(e).__name__}", "warning")
+        return False
+    if response is None or not response.ok:
+        return False
+    if item["shared"]:
+        return True
+
+    from resources.lib.database.mdblist_sync.activities import MDBListSyncDatabase
+    from resources.lib.modules import resumeCleared
+
+    media, tmdb_id = item["key"][0], item["key"][1]
+    season, number = item["key"][2:] if media == "episode" else (None, None)
+    try:
+        MDBListSyncDatabase().remove_bookmark(tmdb_id, media, season, number)
+    except Exception as e:
+        g.log(f"MDBList clean up: local resume point not cleared - {type(e).__name__}", "warning")
+    resumeCleared.note("movie" if media == "movie" else "tv", tmdb_id, season, number)
+    resumeCleared.note_other_addon("movie" if media == "movie" else "tv", tmdb_id, season, number)
+    return True
+
+
 def rebuild_all_sync():
     """Rebuild-button gateway: physically drops and recreates each configured provider's
     database tables (a heavier reset than Force/Clear's cursor-only reset - see each

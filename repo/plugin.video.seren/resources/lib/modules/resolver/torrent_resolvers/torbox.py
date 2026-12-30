@@ -54,14 +54,14 @@ class TorBoxResolver(TorrentResolverBase):
             raise CloudMiss("torbox", torrent.get("hash", ""))
 
         self.torrent_id = magnet_result["torrent_id"]
-        torrent_info = self.debrid_module.torrent_info(self.torrent_id)
+        torrent_info = self.debrid_module.torrent_info_after_add(self.torrent_id)
 
         if not torrent_info or "files" not in torrent_info:
             self.debrid_module.delete_torrent(self.torrent_id)
             raise CloudMiss("torbox", torrent.get("hash", ""))
 
         # Attach composite link that resolve_stream_url() will parse
-        files = torrent_info["files"]
+        files = torrent_info["files"] or []
         for f in files:
             f["link"] = f"{self.torrent_id},{f['id']}"
 

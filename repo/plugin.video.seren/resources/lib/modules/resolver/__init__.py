@@ -11,6 +11,7 @@ import xbmcgui
 import xbmcvfs
 
 from resources.lib.common.thread_pool import ThreadPool
+from resources.lib.modules.log_redact import short_link
 from resources.lib.debrid.all_debrid import AllDebrid
 from resources.lib.debrid.debrid_link import DebridLink
 from resources.lib.debrid.premiumize import Premiumize
@@ -345,7 +346,11 @@ class Resolver:
 
             if stream_link:
                 return stream_link, source['release_title']
-            g.log(f"Failed to resolve source: {source}", "error")
+            g.log(
+                f"Failed to resolve source: type={source.get('type')} provider={source.get('provider')} "
+                f"debrid={source.get('debrid_provider')} hash={source.get('hash')} {source.get('release_title')}",
+                "error",
+            )
             return None, None
         except ResolverFailure as e:
             g.log(f'Failed to resolve source: {e}')
@@ -477,7 +482,7 @@ class Resolver:
                 g.log(e, "error")
                 return None
             except Exception as e:
-                g.log(f"Failing Magnet: {source.get('magnet') or source.get('nzb_url', 'unknown')}")
+                g.log(f"Failing Magnet: {source.get('hash') or short_link(source.get('nzb_url'))}")
                 raise ResolverFailure(source) from e
         elif source["type"] in ["hoster", "cloud"]:
             try:

@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="4.0.1" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="4.0.2" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -204,7 +204,13 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>            Changelog 4.0.1
+        <news>Changelog 4.0.2
+[NEW] Tools &gt; Sync Tools &gt; Clean up MDBList In Progress: lists finished titles still shown as in progress and removes the ones you tick.
+[FIX] Logins, tokens and keys (the Easynews login among them) are no longer written to the Kodi log by Seren.
+[FIX] TorBox: a source is no longer rejected as "not found" when TorBox is slow to list what was just added.
+[FIX] Cross-Service Sync and the limit queue no longer copy resume points under 1%.
+
+Changelog 4.0.1
 [FIX] MDBList marked a title watched when it was paused or resumed at 80% or later, even with a higher watched mark set in Seren; Seren's own mark now decides.
 [FIX] Cross-Service Sync no longer copies resume points of 80% or more to MDBList, which took them as watched.
 

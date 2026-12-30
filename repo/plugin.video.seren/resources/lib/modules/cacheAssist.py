@@ -425,7 +425,7 @@ class _TorBoxCacheAssist(_BaseCacheAssist):
         self._update_status()
 
     def _update_status(self):
-        status = self.debrid.torrent_info(self.transfer_id)
+        status = self.debrid.torrent_info_after_add(self.transfer_id, need_files=False)
         if not status:
             self.status = "failed"
             return

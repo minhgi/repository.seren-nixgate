@@ -17,6 +17,7 @@ import xbmcplugin
 import xbmcvfs
 
 from resources.lib.common import tools
+from resources.lib.modules.log_redact import redact
 from resources.lib.modules.settings_cache import PersistedSettingsCache
 from resources.lib.modules.settings_cache import RuntimeSettingsCache
 
@@ -1378,8 +1379,7 @@ class GlobalVariables:
         return 0
 
     def log(self, msg, level="info"):
-        msg = msg
-        msg = f"{self.ADDON_NAME.upper()} ({self.PLUGIN_HANDLE}): {msg}"
+        msg = redact(f"{self.ADDON_NAME.upper()} ({self.PLUGIN_HANDLE}): {msg}")
         if level == "error":
             xbmc.log(msg, level=xbmc.LOGERROR)
         elif level == "info":

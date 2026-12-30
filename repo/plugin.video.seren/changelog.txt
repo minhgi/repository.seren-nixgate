@@ -1,3 +1,9 @@
+[B]4.0.2[/B]
+[NEW] Tools > Sync Tools > Clean up MDBList In Progress: lists finished titles still shown as in progress and removes the ones you tick.
+[FIX] Logins, tokens and keys (the Easynews login among them) are no longer written to the Kodi log by Seren.
+[FIX] TorBox: a source is no longer rejected as "not found" when TorBox is slow to list what was just added.
+[FIX] Cross-Service Sync and the limit queue no longer copy resume points under 1%.
+
 [B]4.0.1[/B]
 [FIX] MDBList marked a title watched when it was paused or resumed at 80% or later, even with a higher watched mark set in Seren; Seren's own mark now decides.
 [FIX] Cross-Service Sync no longer copies resume points of 80% or more to MDBList, which took them as watched.

@@ -178,7 +178,10 @@ class NoFilesSelected(ValueError):
 
 class ResolverFailure(StackTraceException):
     def __init__(self, source):
-        super().__init__(f"Failure to resolve source:\n{source}")
+        # Never the whole source: its links can carry a login or a key.
+        info = source if isinstance(source, dict) else {}
+        shown = {key: info.get(key) for key in ("type", "provider", "debrid_provider", "release_title", "hash")}
+        super().__init__(f"Failure to resolve source:\n{shown}")
 
 
 class NoPlayableSourcesException(Exception):

@@ -325,6 +325,15 @@ def _acquire_run():
     return True
 
 
+def is_running():
+    """True while a bridge run holds the guard (a stale marker does not count)."""
+    try:
+        started = float(g.get_runtime_setting(_RUNNING_KEY) or 0)
+    except (TypeError, ValueError):
+        return False
+    return bool(started) and (time.time() - started) < _RUNNING_STALE_SECONDS
+
+
 def _release_run():
     g.clear_runtime_setting(_RUNNING_KEY)
 
@@ -4153,10 +4162,12 @@ class _Bridge(BridgeExtra):
         cleared = resumeCleared.load()
         rows = [r for r in rows if not resumeCleared.is_cleared(
             cleared, f"{'m' if r['media'] == 'movie' else 'e'}:{r['key']}", r["paused_at"])]
+        # A point at or under 1% is not a place to resume from: it stays on Trakt and is copied nowhere
+        sendable = [r for r in rows if float(r["progress"] or 0) > 1]
 
         if wetrakr:
             try:
-                self._wetrakr_resume(rows)
+                self._wetrakr_resume(sendable)
             except Exception as e:
                 g.log(f"bridgeSync: WeTrakr resume points error: {e}", "warning")
 
@@ -4189,7 +4200,7 @@ class _Bridge(BridgeExtra):
             threshold = g.get_int_setting("mdblist.playCountMinimumPercent", 80)
             due = [
                 r
-                for r in rows
+                for r in sendable
                 if self._mdb_resume_ok(r["progress"]) and not self._finished_elsewhere(r, threshold)
                 and self._resume_due(mdb_have.get(r["mdb_have"]), r["paused_at"])
             ]
@@ -4210,7 +4221,7 @@ class _Bridge(BridgeExtra):
             # to it (sent in turn, the last of them would win whichever was newest)
             newest = {}
             chosen = []
-            for r in rows:
+            for r in sendable:
                 if self._finished_elsewhere(r, threshold):
                     continue
                 if r["media"] == "movie":

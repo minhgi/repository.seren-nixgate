@@ -8,6 +8,7 @@ import xbmcgui
 
 from resources.lib.common import tools
 from resources.lib.modules.globals import g
+from resources.lib.modules.log_redact import short_link
 
 TB_TOKEN_KEY = "torbox.token"
 TB_ENABLED_KEY = "torbox.enabled"
@@ -407,7 +408,21 @@ class TorBox:
     def torrent_info(self, torrent_id):
         """Get torrent details including file list.
         Returns dict with 'files', 'download_state', etc."""
-        return self.get_json("torrents/mylist", id=torrent_id)
+        return self.get_json("torrents/mylist", id=torrent_id, bypass_cache="true")
+
+    def torrent_info_after_add(self, torrent_id, need_files=True, tries=4):
+        """TorBox can answer "not found" for a moment after an add: ask again, 1 s apart, until the files are listed
+        (need_files=False: until the torrent is listed at all)."""
+        info = None
+        for attempt in range(tries):
+            if attempt:
+                if g.abort_requested():
+                    break
+                xbmc.sleep(1000)
+            info = self.torrent_info(torrent_id) or info
+            if info and (not need_files or info.get("files")):
+                break
+        return info
 
     def list_torrents(self):
         """List all torrents in user's cloud."""
@@ -484,7 +499,7 @@ class TorBox:
 
     def webdl_info(self, webdl_id):
         """Get web download details including file list."""
-        return self.get_json("webdl/mylist", id=webdl_id)
+        return self.get_json("webdl/mylist", id=webdl_id, bypass_cache="true")
 
     def delete_webdl(self, webdl_id):
         """Delete a web download."""
@@ -517,7 +532,7 @@ class TorBox:
         try:
             result = self.create_webdl(url)
             if not result or "webdl_id" not in result:
-                g.log(f"TorBox WebDL: Failed to create download for {url}", "warning")
+                g.log(f"TorBox WebDL: Failed to create download for {short_link(url)}", "warning")
                 return None
 
             webdl_id = result["webdl_id"]
@@ -554,7 +569,7 @@ class TorBox:
 
     def usenet_info(self, usenet_id):
         """Get usenet download details including file list."""
-        return self.get_json("usenet/mylist", id=usenet_id)
+        return self.get_json("usenet/mylist", id=usenet_id, bypass_cache="true")
 
     def delete_usenet(self, usenet_id):
         """Delete a usenet download from cloud."""

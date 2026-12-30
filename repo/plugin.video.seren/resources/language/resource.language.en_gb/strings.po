@@ -8586,3 +8586,35 @@ msgstr ""
 msgctxt "#31902"
 msgid "Turn Re-Use Language Invoker {}? The add-on needs a Kodi restart for this to take effect."
 msgstr ""
+
+msgctxt "#31903"
+msgid "Clean up MDBList In Progress"
+msgstr ""
+
+msgctxt "#31904"
+msgid "Remove titles you have finished from MDBList's In Progress. You see the list first."
+msgstr ""
+
+msgctxt "#31905"
+msgid "MDBList could not be read completely. Nothing was removed."
+msgstr ""
+
+msgctxt "#31906"
+msgid "Nothing to clean up. No finished title is left in MDBList's In Progress."
+msgstr ""
+
+msgctxt "#31907"
+msgid "Finished titles still in In Progress"
+msgstr ""
+
+msgctxt "#31908"
+msgid "Remove {} resume point(s) from MDBList? This cannot be undone."
+msgstr ""
+
+msgctxt "#31909"
+msgid "{} of {} removed from MDBList's In Progress"
+msgstr ""
+
+msgctxt "#31910"
+msgid "A library sync between your services is running right now. Try again in a minute or two."
+msgstr ""

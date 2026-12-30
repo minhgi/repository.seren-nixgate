@@ -272,6 +272,16 @@ class Menus:
             description=g.get_language_string(31125),
             menu_item=g.create_icon_dict("trakt_sync", g.ICONS_PATH),
         )
+        from resources.lib.modules.syncGateway import configured_providers
+
+        if "mdblist" in configured_providers():
+            g.add_directory_item(
+                g.get_language_string(31903),
+                action="cleanMDBListProgress",
+                is_folder=False,
+                description=g.get_language_string(31904),
+                menu_item=g.create_icon_dict("trakt_sync", g.ICONS_PATH),
+            )
         g.add_directory_item(
             g.get_language_string(31497),
             action='rebuildAllSync',

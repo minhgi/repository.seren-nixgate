@@ -27,6 +27,7 @@ from resources.lib.modules.exceptions import UnexpectedResponse
 from resources.lib.modules.exceptions import UnsupportedDebridProvider
 from resources.lib.modules.global_lock import GlobalLock
 from resources.lib.modules.globals import g
+from resources.lib.modules.log_redact import short_link
 
 CLOCK = time.time
 VALID_SOURCE_TYPES = ["torrent", "hoster", "cloud", "direct"]
@@ -302,14 +303,14 @@ class _DownloadTask:
         :param overwrite: opt. This will trigger a removal any conflicting files prior to download
         :return: Bool - True = Completed successfully / False = Cancelled
         """
-        g.log(f"Starting download from {url}")
+        g.log(f"Starting download from {short_link(url)}")
         if not url or not url.startswith("http"):
             raise InvalidWebPath()
 
         if self.output_filename is None:
             self.output_filename = url.split("/")[-1]
         self._output_path = join_download_path(self.storage_location, self.output_subdir, self.output_filename)
-        g.log(f"Downloading {url} to {self._output_path}")
+        g.log(f"Downloading {short_link(url)} to {self._output_path}")
         output_file = self._create_file(url, overwrite)
         self._output_file = output_file
         g.log(f"Created {self._output_path}")
@@ -568,7 +569,7 @@ class _DownloadBase:
         :param source:
         :return:
         """
-        g.log(source, "debug")
+        g.log({key: source.get(key) for key in ("type", "provider", "debrid_provider", "release_title", "hash")}, "debug")
         return source
 
     @abc.abstractmethod
@@ -753,7 +754,7 @@ class _TorBoxDownloader(_DebridDownloadBase):
         if not result or "torrent_id" not in result:
             raise UnexpectedResponse(result)
         self.torrent_id = result["torrent_id"]
-        info = self.debrid_module.torrent_info(self.torrent_id)
+        info = self.debrid_module.torrent_info_after_add(self.torrent_id)
         if not info or "files" not in info:
             raise UnexpectedResponse(info)
         return [
