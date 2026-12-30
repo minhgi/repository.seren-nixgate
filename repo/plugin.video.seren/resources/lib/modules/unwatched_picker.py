@@ -7,6 +7,8 @@ request to each other connected service (cross_sync.mirror_bulk_unwatched). Simk
 entry of its own and only receives the mirrored removal.
 
 A removal is written to the local database only after the service has confirmed it removed something.
+
+The WeTrakr manager has the same two entries: its list is brought up to date when an entry is picked, and it ends with a result dialog.
 """
 import xbmcgui
 
@@ -146,6 +148,32 @@ def mdblist_has_watched(show_tmdb_id):
     return bool(episodes or bulk_seasons or whole_show)
 
 
+def wetrakr_watched(show_tmdb_id):
+    """({season: watched count}, [(season, number, None)]) of the show's episodes in the local copy of WeTrakr's watched marks (every
+    row there is a watched episode; no titles are stored)."""
+    from resources.lib.database.wetrakr_sync import WeTrakrSyncDatabase
+
+    keys = WeTrakrSyncDatabase().get_watched_episode_keys([int(show_tmdb_id)])
+    counts, episodes = {}, []
+    for _, season, number in sorted(k for k in keys if k[1] is not None and k[2] is not None):
+        counts[int(season)] = counts.get(int(season), 0) + 1
+        episodes.append((int(season), int(number), None))
+    return counts, episodes
+
+
+def wetrakr_has_watched(show_tmdb_id):
+    """Menu gate, no request. Before the first sync of the watched marks the copy says nothing: the entries are offered then."""
+    if not show_tmdb_id:
+        return False
+    from resources.lib.database.wetrakr_sync import WeTrakrSyncDatabase
+
+    db = WeTrakrSyncDatabase()
+    db.refresh_activities()
+    if not (db.activities or {}).get("watched_at"):
+        return True
+    return bool(db.get_watched_episode_keys([int(show_tmdb_id)]))
+
+
 # endregion
 
 # region dialogs
@@ -260,9 +288,90 @@ def remove_from_mdblist(api, header, show_tmdb_id, seasons, episodes, whole=Fals
     return True
 
 
+def _unwatch_from_wetrakr(tmdb_id, seasons, episodes):
+    """WeTrakr first; the copies follow the rules of its own 'Set as unwatched': menu setting On and a real change."""
+    from resources.lib.database.wetrakr_sync import WeTrakrSyncDatabase
+    from resources.lib.gui.wetrakr_manager import WeTrakrManager
+    from resources.lib.modules import cross_sync
+
+    episodes = {int(s): list(n) for s, n in episodes.items() if n}  # an empty season entry would remove the whole season
+    api = cross_sync._wetrakr_client()
+    if not api:
+        return [("wetrakr", False, "not available")]
+    ok, text, changed = cross_sync.send_bulk_unwatched_to_wetrakr(api, tmdb_id, seasons, episodes)
+    if not ok:
+        return [("wetrakr", False, f"{text} - nothing else was changed")]
+    results = [("wetrakr", True, text)]
+    if not changed:
+        try:
+            WeTrakrManager("")._resync_watched()  # WeTrakr had nothing to remove: the local list is behind, read it again
+        except Exception:
+            g.log_stacktrace()
+        return results
+    try:
+        whole = {int(s) for s in seasons}
+        manager = WeTrakrManager("")
+        for _, season, number in WeTrakrSyncDatabase().get_watched_episode_keys([int(tmdb_id)]):
+            if season in whole or number in episodes.get(season, ()):
+                manager._write_through_watched(("episode", int(tmdb_id), season, number), False)
+        manager._resync_watched()
+    except Exception:
+        g.log_stacktrace()
+    targets = sorted(cross_sync._targets("wetrakr") - {"wetrakr"})
+    mode = cross_sync._wetrakr_menu_mode() if targets else 0
+    if mode == 1:
+        g.log(f"unwatched_picker: log only: On would remove these picks of show {tmdb_id} from {', '.join(targets)}")
+    elif mode == 2:
+        results += cross_sync.mirror_bulk_unwatched("wetrakr", tmdb_id, seasons, episodes)
+    return results
+
+
+def _run_wetrakr(info, kind, header):
+    from resources.lib.modules import outbox
+    from resources.lib.modules import watched_picker
+
+    tmdb_id = info.get("tmdb_id") if info["mediatype"] == "tvshow" else info.get("tmdb_show_id")
+    dialog = xbmcgui.Dialog()
+    counts, rows, read = {}, [], False
+    if tmdb_id:
+        g.show_busy_dialog()
+        try:
+            read = watched_picker.fresh_wetrakr() or outbox.would_save("wetrakr")  # paused with the queue on: the local copy
+            if read:
+                counts, rows = wetrakr_watched(tmdb_id)
+        finally:
+            g.close_busy_dialog()
+    if not read:
+        dialog.ok(header, "The list could not be read. Nothing was changed.")
+        return
+    if not rows:
+        dialog.ok(header, "Nothing is marked as watched on WeTrakr for this show.")
+        return
+    seasons, episodes = [], {}
+    if kind == KIND_SEASONS:
+        picked = pick_seasons(counts)
+        if picked is None:
+            return
+        seasons = picked[0]
+    else:
+        episodes = pick_episodes(rows)
+        if episodes is None:
+            return
+    g.show_busy_dialog()
+    try:
+        results = _unwatch_from_wetrakr(tmdb_id, seasons, episodes)
+    finally:
+        g.close_busy_dialog()
+    dialog.ok(header, "\n".join(f"{watched_picker.SERVICE_NAMES[key]}: {text}" for key, _, text in results))
+    g.container_refresh()
+    g.trigger_widget_refresh()
+
+
 def run(service, info, kind, api, header):
     """Entry point of the context menu. service = "trakt" / "mdblist"; info = the item's info dict; kind = KIND_SEASONS / KIND_EPISODES;
-    api = that service's API object; header = the notification heading."""
+    api = that service's API object (None for "wetrakr"); header = the notification heading."""
+    if service == "wetrakr":
+        return _run_wetrakr(info, kind, header)
     mediatype = info["mediatype"]
     show_tmdb_id = info.get("tmdb_id") if mediatype == "tvshow" else info.get("tmdb_show_id")
     whole = False

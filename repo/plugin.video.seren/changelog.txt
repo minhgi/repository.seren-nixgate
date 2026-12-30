@@ -1,3 +1,6 @@
+[B]4.0.5[/B]
+[NEW] The WeTrakr manager now has Unwatched Seasons and Unwatched Episodes, as the Trakt and MDBList managers do.
+
 [B]4.0.4[/B]
 [FIX] A Trakt list sorted by title, date added or rank no longer fails to open when a value is missing on Trakt.
 

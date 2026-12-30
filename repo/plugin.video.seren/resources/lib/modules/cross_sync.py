@@ -163,25 +163,49 @@ def mirror_watched(source, item_information, watched):
         mirror_watched_to_wetrakr(item_information, watched)
 
 
+_BULK_NAMES = {"trakt": "Trakt", "mdblist": "MDBList", "simkl": "Simkl"}
+
+
+def _bulk_result(target, response, key):
+    """(target, ok, text) of one bulk removal. key = the name the service counts removals under ("deleted" / "removed")."""
+    from resources.lib.modules import unwatched_picker
+
+    if not response:
+        from resources.lib.modules import outbox
+
+        if outbox.saved_recently(target):
+            return target, False, f"saved - it will be sent when {_BULK_NAMES[target]} answers again"
+        return target, False, "failed"
+    if not (isinstance(response, dict) and isinstance(response.get(key), dict)):
+        return target, True, "done"
+    count = unwatched_picker._removed_count(response, key)
+    return target, True, f"{count} removed" if count else "nothing to remove there"
+
+
 def mirror_bulk_unwatched(source, show_tmdb_id, seasons, episodes, whole=False):
     """One removal request per target for several seasons / episodes of ONE show (the Unwatched Seasons / Unwatched Episodes pickers,
     resources/lib/modules/unwatched_picker.py): looping mirror_watched over the ticked items would be one write each and run into
     Trakt's write rate limit. seasons = season numbers removed whole, episodes = {season: [numbers]}, whole = the show's whole history.
-    Local writes follow the same rule as the single-item mirror: only after the target answered."""
+    Local writes follow the same rule as the single-item mirror: only after the target answered.
+    Returns [(target, ok, text)] for Trakt / MDBList / Simkl (ok None = skipped on purpose), for a result dialog."""
     from resources.lib.modules import unwatched_picker
 
     payload = unwatched_picker.tmdb_payload(show_tmdb_id, seasons, episodes, whole)
     if payload is None:
-        return
+        return []
+    results = []
     for target in _targets(source):
         try:
             if target == "trakt":
-                _push_bulk_unwatched_to_trakt(payload, show_tmdb_id, seasons, episodes, whole)
+                response = _push_bulk_unwatched_to_trakt(payload, show_tmdb_id, seasons, episodes, whole)
+                results.append(_bulk_result(target, response, "deleted"))
             elif target == "mdblist":
                 from resources.lib.indexers.mdblist import MDBListAPI
 
-                if MDBListAPI().post_json("sync/watched/remove", payload):
+                response = MDBListAPI().post_json("sync/watched/remove", payload)
+                if response:
                     unwatched_picker.mdblist_clear_local(show_tmdb_id, seasons, episodes, whole)
+                results.append(_bulk_result(target, response, "removed"))
             elif target == "simkl":
                 # every pick must be the same on Simkl (a whole season by its episode count, a single episode by title and air date),
                 # otherwise nothing is removed there
@@ -200,14 +224,18 @@ def mirror_bulk_unwatched(source, show_tmdb_id, seasons, episodes, whole=False):
                         "or it could not be checked",
                         "info",
                     )
+                    results.append((target, None, "skipped - Simkl numbers these differently, or it could not be checked"))
                     continue
                 from resources.lib.indexers.simkl import SimklAPI
 
-                SimklAPI().post_json("sync/history/remove", payload)
+                response = SimklAPI().post_json("sync/history/remove", payload)
+                results.append(_bulk_result(target, response, "deleted"))
         except Exception as e:
             g.log(f"cross_sync: failed to mirror a bulk unwatched removal from {source} to {target}: {e}", "error")
+            results.append((target, False, "failed"))
     if source != "wetrakr" and not whole:
         mirror_bulk_unwatched_to_wetrakr(show_tmdb_id, seasons, episodes)
+    return sorted(results, key=lambda row: list(_BULK_NAMES).index(row[0]))
 
 
 def _push_bulk_unwatched_to_trakt(payload, show_tmdb_id, seasons, episodes, whole):
@@ -219,13 +247,13 @@ def _push_bulk_unwatched_to_trakt(payload, show_tmdb_id, seasons, episodes, whol
         return
     trakt_id = _resolve_trakt_id({"mediatype": "season", "tmdb_show_id": show_tmdb_id})
     if not trakt_id:
-        return
+        return response
     from resources.lib.database.trakt_sync.shows import TraktSyncDatabase
 
     db = TraktSyncDatabase()
     if whole:
         db.mark_show_watched(trakt_id, 0)
-        return
+        return response
     for season in seasons:
         db.mark_season_watched(trakt_id, int(season), 0)
     for season, numbers in episodes.items():
@@ -233,6 +261,7 @@ def _push_bulk_unwatched_to_trakt(payload, show_tmdb_id, seasons, episodes, whol
             continue
         for number in numbers:
             db.mark_episode_unwatched(trakt_id, int(season), int(number))
+    return response
 
 
 def _push_watched_to_trakt(item_information, watched):
@@ -959,34 +988,78 @@ def mirror_watched_to_wetrakr(item_information, watched):
         g.log(f"cross_sync: failed to mirror watched={watched} to wetrakr: {e}", "error")
 
 
-def mirror_bulk_unwatched_to_wetrakr(show_tmdb_id, seasons, episodes):
-    """The ticked seasons / episodes of the Unwatched Seasons / Unwatched Episodes pickers, in one request. Never a whole show: without
-    a nested season the request would wipe every play of the show, so nothing is sent then."""
+def _wetrakr_unwatch_nested(seasons, episodes):
+    """(whole season numbers, season entries for remove/all). A season with no ticked episode is left out: by its number alone it would
+    lose every play."""
+    whole = sorted({int(s) for s in seasons})
+    nested = [{"number": s} for s in whole]
+    nested += [
+        {"number": int(s), "episodes": [{"number": int(n)} for n in sorted(numbers, key=int)]}
+        for s, numbers in sorted(episodes.items(), key=lambda pair: int(pair[0]))
+        if int(s) not in whole and numbers
+    ]
+    return whole, nested
+
+
+def _wetrakr_removed_text(replies):
     try:
-        mode = _wetrakr_menu_mode()
-        if not mode:
-            return
-        whole_seasons = sorted({int(s) for s in seasons})
-        nested = [{"number": s} for s in whole_seasons]
-        for season, numbers in sorted(episodes.items(), key=lambda pair: int(pair[0])):
-            if int(season) not in whole_seasons and numbers:
-                nested.append({"number": int(season), "episodes": [{"number": int(n)} for n in sorted(numbers, key=int)]})
-        api = _wetrakr_client() if nested else None
-        if not api:
-            return
+        removed = replies[0].json()["removed"]
+        plays = removed.get("plays")
+        count = len(plays) if isinstance(plays, list) else int(removed["watched"]["episodes"])
+    except Exception:
+        count = 0
+    return f"{count} removed" if count else "done"
+
+
+def send_bulk_unwatched_to_wetrakr(api, show_tmdb_id, seasons, episodes):
+    """One remove/all for the ticked seasons / episodes of ONE show. Returns (ok, text, changed). Never a whole show: without a nested
+    season the request would wipe every play of the show, so nothing ticked = no request."""
+    try:
+        whole, nested = _wetrakr_unwatch_nested(seasons, episodes)
+        if not nested or not int(show_tmdb_id):
+            return False, "failed", False
         what = f"unwatched marks for picked seasons / episodes of show {show_tmdb_id}"
-        if mode == 1:
-            _wetrakr_menu_log(f"log only: On would send the {what} to WeTrakr: {nested}")
-            return
         body = {"shows": [{"ids": {"tmdb": int(show_tmdb_id)}, "status": "watched", "seasons": nested}]}
         from resources.lib.gui.wetrakr_manager import WeTrakrManager
 
         # the paused rows of the ticked seasons / episodes go first (3.9.241)
         WeTrakrManager("").drop_resume_points_in_scope(
-            int(show_tmdb_id), whole_seasons, {s: n for s, n in episodes.items() if int(s) not in whole_seasons}
+            int(show_tmdb_id), whole, {s: n for s, n in episodes.items() if int(s) not in whole}
         )
-        if _wetrakr_write(api, "/sync/tracking/remove/all", body, what) != "failed":
-            _wetrakr_reset_watched_stamp()
+        replies = []
+        status = _wetrakr_write(api, "/sync/tracking/remove/all", body, what, replies)
+        if status == "failed":
+            from resources.lib.modules import outbox
+
+            if outbox.saved_recently("wetrakr"):
+                return False, "saved - it will be sent when WeTrakr answers again", False
+            return False, "failed", False
+        _wetrakr_reset_watched_stamp()
+        if status != "ok":
+            return True, "nothing to remove there", False
+        return True, _wetrakr_removed_text(replies), True
+    except Exception as e:
+        g.log(f"cross_sync: failed to remove picked episodes from wetrakr: {e}", "error")
+        return False, "failed", False
+
+
+def mirror_bulk_unwatched_to_wetrakr(show_tmdb_id, seasons, episodes):
+    """The ticked seasons / episodes of the Unwatched Seasons / Unwatched Episodes pickers of another service, copied to WeTrakr in one
+    request. Returns (ok, text) or None where nothing is sent."""
+    try:
+        mode = _wetrakr_menu_mode()
+        if not mode:
+            return None
+        nested = _wetrakr_unwatch_nested(seasons, episodes)[1]
+        api = _wetrakr_client() if nested else None
+        if not api:
+            return None
+        if mode == 1:
+            _wetrakr_menu_log(
+                f"log only: On would send the unwatched marks for picked seasons / episodes of show {show_tmdb_id} to WeTrakr: {nested}"
+            )
+            return None
+        return send_bulk_unwatched_to_wetrakr(api, show_tmdb_id, seasons, episodes)[:2]
     except Exception as e:
         g.log(f"cross_sync: failed to mirror a bulk unwatched removal to wetrakr: {e}", "error")
 
