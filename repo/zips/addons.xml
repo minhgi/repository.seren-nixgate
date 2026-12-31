@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="4.0.8" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="4.0.9" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -204,7 +204,11 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>Changelog 4.0.8
+        <news>Changelog 4.0.9
+[FIX] Anime: spin-offs and films named like "Show S2 - 04" or "Movie 04" are no longer listed for the main show's episodes.
+[FIX] Anime numbered straight through, such as One Piece: releases and packs named S01E1150 can now be listed and played.
+
+Changelog 4.0.8
 [FIX] Anime: an episode stored without genres is now searched as anime when its show is anime, so the anime scrapers are no longer skipped.
 
 Changelog 4.0.7

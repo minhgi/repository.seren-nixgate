@@ -1195,6 +1195,11 @@ def _full_meta_episode_regex(args):
 
     reg_string = f"(?:{reg_string})|(?:{_fansub_dash_branch(episode)})"
 
+    # A show numbered straight through all its seasons ("One Piece" S22E1150 is episode 1150): releases also write S01E1150
+    if (season.isdigit() and int(season) > 1 and episode.isdigit() and int(episode) > 99
+            and str(args.get("absoluteNumber") or "") == episode):
+        reg_string += rf"|(?:(?:(?:^|\s)(?:{show_title}))?(?:^|\s)s0?1 ?(?:e|ep ?)0?{episode}(?:v\d)?(?! 5(?: (?!1(?:\D|$))|$))(?:\s|$))"
+
     # If cour-corrected alt numbers are available, add them as OR branches so the
     # regex matches files labelled with either the Trakt or the cour season/episode.
     alt_season = str(episode_info.get("alternative_season", ""))

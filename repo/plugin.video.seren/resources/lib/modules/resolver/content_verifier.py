@@ -449,7 +449,7 @@ class ContentVerifier:
         if package == "single":
             return self._verify_single_episode(clean_release, season, episode)
         elif package == "season":
-            return self._verify_season_pack(clean_release, season)
+            return self._verify_season_pack(clean_release, season, release_title)
         elif package == "show":
             return self._verify_show_pack(clean_release, season)
 
@@ -698,7 +698,7 @@ class ContentVerifier:
         # Also accept if the full episode regex matches
         return self._verify_episode_regex(clean_release)
 
-    def _verify_season_pack(self, clean_release, season):
+    def _verify_season_pack(self, clean_release, season, release_title=""):
         """Verify a season pack torrent has the correct season number.
 
         Also accepts the cour-corrected alternative season (e.g. Trakt season 1
@@ -723,6 +723,24 @@ class ContentVerifier:
         episode = str(self.info.get("episode", ""))
         if run and episode.isdigit() and int(episode) <= int(run.group(1)):
             return True
+
+        # A show numbered straight through all its seasons ("One Piece" S22E1150 is episode 1150): its packs state the
+        # numbers ("S01 (1144-1155)", "(1086-1155) [Batch]"), so the range decides
+        if episode.isdigit() and int(episode) > 99 and str(self.item_information.get("absoluteNumber") or "") == episode:
+            # "S01E1149 - 1500 Berries" names one episode: a number after a spaced dash is its title, not a range end
+            single = re.search(
+                r"(?i)\bs\d{1,2}[ ._]?e(\d{1,4})(?:[ ._]+(?:-[ ._]+)?|-(?=(?:480|576|720|1080)(?!\d)))(?!s\d|e\d)\d", release_title or ""
+            )
+            ranges = [] if single and int(single.group(1)) != int(episode) else re.findall(
+                r"(?<![a-z0-9])(?=(?:s\d+ ?e|ep?)?(\d{1,4}) (?:to )?(?:s\d+ ?)?(?:ep?)?(\d{3,4})(?![a-z0-9]))", clean_release
+            )
+            stated = {int(n) for n in re.findall(r"(?<![a-z])s(?:eason)? ?0?(\d{1,2})(?!\d)", clean_release)}
+            if (not stated or stated & {1, int(season)}) and any(
+                int(low) <= int(episode) <= int(high) < 1900
+                and (len(low) >= 3 or int(high) not in (480, 540, 576, 720, 1080, 1440))
+                for low, high in ranges
+            ):
+                return True
 
         # Also check the cour-corrected alternative season if present
         alt_s = str(self.info.get("alternative_season", ""))

@@ -8,14 +8,15 @@ import re
 import unicodedata
 
 _COLON_LIKE = dict.fromkeys(map(ord, "\u02d0\u02d1\ua789"), " ")   # letters used as a colon in file names
-_FILM_WORDS = re.compile(r"\b(?:gekijouban|gekijoban|the movie|movie)\b")
+_FILM_WORDS = re.compile(r"\b(?:gekijouban|gekijoban|the movie|movie)\b(?: \d{1,2}(?= [^\W\d]))?")    # "Movie 04 - You're Next"
 _YEAR_TAIL = re.compile(r" (?:19|20)\d\d$")
 # What is left of a title after the show's name when it is only a number or a generic word: numbering differs between AniDB,
 # TMDb and fansubs, and the season checks already deal with it
 _GENERIC_WORD = re.compile(r"(?:the|season|seasons|part|cour|tv|ovas?|oads?|onas?|specials?|sp|movies?|films?|s?\d+|\d+(?:st|nd|rd|th))$")
 _PART_LIST = re.compile(r"(?i)\b(?:part|cour)s?\s*\d+\s*[&+-]\s*\d+")
 _SEVERAL = re.compile(
-    r"(?i)\bs(?:easons?)?[ ._\[(]*0?\d{1,2}\s*(?:[-+&,~]|to|and)\s*(?:s(?:easons?)?[ ._]*)?0?\d{1,2}(?!\d)"
+    # not "S2 - 04" or "S2 - 01-13": a spaced dash before a two-digit number is that season's episode
+    r"(?i)\b(?!s(?:eason)?[ ._\[(]*(?:0?[2-9]|[1-9]\d)[\])]?\s+-\s+\d{2})s(?:easons?)?[ ._\[(]*0?\d{1,2}\s*(?:[-+&,~]|to|and)\s*(?:s(?:easons?)?[ ._]*)?0?\d{1,2}(?!\d)"
     r"|\bseasons?[ ._]?\d{1,2}(?:\s\d{1,2}(?!\d))+|\bs\d{1,2}(?:[ ._]+s\d{1,2}(?!\d))+"
     r"|\b(?:collection|complete series|all seasons)\b"
     r"|[+&]\s*(?:s(?:eason)?[ ._]?\d|[ivx]{1,4}\b)")

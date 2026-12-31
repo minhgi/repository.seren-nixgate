@@ -1,3 +1,7 @@
+[B]4.0.9[/B]
+[FIX] Anime: spin-offs and films named like "Show S2 - 04" or "Movie 04" are no longer listed for the main show's episodes.
+[FIX] Anime numbered straight through, such as One Piece: releases and packs named S01E1150 can now be listed and played.
+
 [B]4.0.8[/B]
 [FIX] Anime: an episode stored without genres is now searched as anime when its show is anime, so the anime scrapers are no longer skipped.
 
