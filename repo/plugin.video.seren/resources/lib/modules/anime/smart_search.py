@@ -232,9 +232,14 @@ def get_alternative_episode_numbers(anilist_id, trakt_season, trakt_episode, abs
         - 'alt_season': alternative season number (int)
         - 'alt_episode': alternative episode number (int)
         - 'absolute': absolute episode number (int)
-        or None if no alternative numbering found
+        or None if no alternative numbering found, or the episode is not in Trakt's season 1
     """
     if not anilist_id:
+        return None
+
+    # The cours are counted from the show's first entry, so they only fit episodes Trakt files under season 1:
+    # S2E5 is not the fifth episode of the first cour
+    if int(trakt_season) != 1:
         return None
 
     cour_data = _get_cour_data(anilist_id)

@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="4.0.6" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="4.0.7" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -204,7 +204,10 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>Changelog 4.0.6
+        <news>Changelog 4.0.7
+[FIX] Anime: an episode of a later season is no longer searched as that episode number of season 1 when the season cannot be matched to an anime entry.
+
+Changelog 4.0.6
 [FIX] Saving more than about 1,000 episodes that arrive without season details no longer fails.
 
 Changelog 4.0.5

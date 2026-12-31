@@ -1,3 +1,6 @@
+[B]4.0.7[/B]
+[FIX] Anime: an episode of a later season is no longer searched as that episode number of season 1 when the season cannot be matched to an anime entry.
+
 [B]4.0.6[/B]
 [FIX] Saving more than about 1,000 episodes that arrive without season details no longer fails.
 
