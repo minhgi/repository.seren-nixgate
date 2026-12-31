@@ -2612,6 +2612,8 @@ class Sources:
             'absolute_number': str(info.get('absoluteNumber', '')),
             'is_airing': info.get('is_airing', False),
             'no_episodes': str(info.get('episode_count', '')),
+            # seconds; the shorter of this episode and the show's usual one, so a double-length premiere is not film length
+            'runtime': str(min(info['info'].get('duration') or 0, info['info'].get('tvshow.duration') or 0) or ''),
             'isanime': False,
         }
 

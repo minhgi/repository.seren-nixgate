@@ -1,3 +1,6 @@
+[B]4.0.10[/B]
+[FIX] Anime told as a series of films: releases named "Movie 05" are listed again for that episode (needs a4kScrapers 2.99.203).
+
 [B]4.0.9[/B]
 [FIX] Anime: spin-offs and films named like "Show S2 - 04" or "Movie 04" are no longer listed for the main show's episodes.
 [FIX] Anime numbered straight through, such as One Piece: releases and packs named S01E1150 can now be listed and played.

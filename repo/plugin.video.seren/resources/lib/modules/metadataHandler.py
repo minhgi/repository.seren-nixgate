@@ -236,6 +236,8 @@ class MetadataHandler:
                 result["info"]["tvdb_show_id"] = show_info.get("tvdb_id")
             if not result["info"].get("year"):
                 result["info"]["year"] = show_info.get("year")
+            if show_info.get("duration"):
+                result["info"]["tvshow.duration"] = show_info["duration"]
             if not result["info"].get("tvshow.year"):
                 result["info"]["tvshow.year"] = show_info.get("year")
             if not result["info"].get("studio"):
