@@ -1,3 +1,4 @@
+from resources.lib.common import tools
 from resources.lib.common.thread_pool import ThreadPool
 from resources.lib.database import trakt_sync
 from resources.lib.database.trakt_sync import _list_cache_key, list_cache_get, list_cache_set, reset_watching
@@ -549,7 +550,8 @@ class TraktSyncDatabase(trakt_sync.TraktSyncDatabase):
                            se.episode_count,
                            se.is_airing,
                            a.absoluteNumber,
-                           e.user_rating
+                           e.user_rating,
+                           s.info AS show_info
                     FROM episodes AS e
                              INNER JOIN seasons AS se
                                         ON se.trakt_id = e.trakt_season_id
@@ -577,7 +579,22 @@ class TraktSyncDatabase(trakt_sync.TraktSyncDatabase):
                     """
                 )
             )
+            self._fill_anime_genre(result, result.pop("show_info", None))
         return result
+
+    @staticmethod
+    def _fill_anime_genre(episode, show_info):
+        """
+        Gives an anime episode its show's genres when it has none of its own, as many stored episodes do.
+        Without them it is searched as ordinary TV and the anime scrapers are skipped.
+        :param episode: Episode object with full meta
+        :type episode: dict
+        :param show_info: The show's info dict
+        :type show_info: dict
+        """
+        info = episode.get("info")
+        if info and not info.get("genre") and tools.is_anime_by_genre({"info": show_info}):
+            info["genre"] = show_info["genre"]
 
     @guard_against_none(list)
     def _update_objects(self, db_list_to_update, media_type):

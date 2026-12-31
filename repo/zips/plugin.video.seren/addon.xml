@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.seren" version="4.0.7" name="Seren" provider-name="Nixgates">
+<addon id="plugin.video.seren" version="4.0.8" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -66,7 +66,10 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>Changelog 4.0.7
+        <news>Changelog 4.0.8
+[FIX] Anime: an episode stored without genres is now searched as anime when its show is anime, so the anime scrapers are no longer skipped.
+
+Changelog 4.0.7
 [FIX] Anime: an episode of a later season is no longer searched as that episode number of season 1 when the season cannot be matched to an anime entry.
 
 Changelog 4.0.6
