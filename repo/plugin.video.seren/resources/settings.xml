@@ -1297,7 +1297,10 @@
 						<dependency type="visible">
 							<and>
 								<condition operator="is" setting="mdblist.enabled">true</condition>
-								<condition operator="!is" setting="mdblist.username"/>
+								<or>
+									<condition operator="!is" setting="mdblist.username"/>
+									<condition operator="!is" setting="mdblist.apikey"/>
+								</or>
 							</and>
 						</dependency>
 					</dependencies>

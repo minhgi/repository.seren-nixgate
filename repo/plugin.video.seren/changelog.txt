@@ -1,3 +1,19 @@
+[B]4.0.15[/B]
+[FIX] Trakt: when TMDb Helper has renewed the login first, Seren now gets the new one from Account Manager instead of signing out (needs Account Manager's Trakt sync switched on).
+
+[B]4.0.14[/B]
+[FIX] Trakt: a failed renewal no longer deletes a newer login saved by Account Manager. Seren signs out only when Trakt refuses the login that is still saved.
+
+[B]4.0.13[/B]
+[FIX] Trakt: after a renewal that got no usable reply, waiting requests no longer send it again.
+
+[B]4.0.12[/B]
+[FIX] MDBList: Revoke is shown while an API key is saved, Seren waits while Account Manager renews the login, and a refused login is not sent back by Account Manager.
+[FIX] Trakt: a refused request (403) no longer signs you out.
+
+[B]4.0.11[/B]
+[FIX] MDBList: Seren stays signed in when MDBList cannot be reached. It signs out only when MDBList refuses the login, and then keeps your API key.
+
 [B]4.0.10[/B]
 [FIX] Anime told as a series of films: releases named "Movie 05" are listed again for that episode (needs a4kScrapers 2.99.203).
 

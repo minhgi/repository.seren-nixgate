@@ -1,3 +1,4 @@
+import hashlib
 import threading
 import time
 from functools import cached_property
@@ -8,7 +9,7 @@ import xbmcgui
 
 from resources.lib.common import tools
 from resources.lib.indexers.apibase import ApiBase
-from resources.lib.modules.exceptions import RanOnceAlready
+from resources.lib.modules.exceptions import LockTimeout
 from resources.lib.modules.global_lock import GlobalLock
 from resources.lib.modules import account_rows, account_window, api_limit
 from resources.lib.modules.globals import g
@@ -19,6 +20,15 @@ from resources.lib.modules.settings_cache import _fresh_addon
 # client_secret involved). Overridable via the mdblist.clientid setting,
 # mirroring trakt.clientid.
 MDBLIST_CLIENT_ID = "J8KrAgKjNIFGXvK1f9QZUuHsXmTb25d6KBnuVOLX"
+
+REFRESH_BACKOFF = 900  # seconds without a new refresh after one that failed but was not refused
+BACKOFF_KEY = "mdblist.refresh.backoff"
+SIGNED_OUT_NOTICE = "mdblist.signedout.notified"
+# Home window properties shared with Account Manager
+AM_RUN_PROP = "accountmgr.mdblist.sync.running"  # start time of a run that renews this login and writes it here
+AM_RUN_STALE = 120  # Account Manager ignores a run older than this, so does Seren
+AM_WAIT = 25  # longest wait for such a run
+REFUSED_PROP = "MDBList.Shared.RefusedLogin"  # fingerprint of a refresh token MDBList refused
 
 
 class MDBListAPI(ApiBase):
@@ -157,11 +167,33 @@ class MDBListAPI(ApiBase):
             return True
         self.username = username
         g.set_setting(self.username_setting_key, username)
+        g.clear_runtime_setting(BACKOFF_KEY)
+        g.clear_runtime_setting(SIGNED_OUT_NOTICE)
         return False
+
+    @staticmethod
+    def _account_manager_busy():
+        try:
+            started = float(xbmcgui.Window(10000).getProperty(AM_RUN_PROP) or 0)
+        except (TypeError, ValueError):
+            return False
+        return bool(started) and 0 <= time.time() - started < AM_RUN_STALE
+
+    def _wait_for_account_manager(self):
+        """
+        Account Manager renews this login from another process and MDBList rotates the refresh token with it: until the new one
+        is written here, the one stored here is refused. Returns False when it is still at it after AM_WAIT seconds.
+        """
+        deadline = time.monotonic() + AM_WAIT
+        while self._account_manager_busy():
+            if time.monotonic() >= deadline or g.wait_for_abort(0.25):
+                return False
+        return True
 
     def try_refresh_token(self, force=False):
         """
-        Attempts to refresh the current MDBList OAuth token
+        Attempts to refresh the current MDBList OAuth token. The login is removed only when MDBList itself refuses the
+        refresh token; any other failure (no reply, rate limit, server error) keeps it and waits before the next try.
         :param force: Set to True to force refresh regardless of cached expiry
         :return: True if a usable access token is available after this call
         """
@@ -169,34 +201,50 @@ class MDBListAPI(ApiBase):
             return False
         if not force and self.token_expires > float(time.time()):
             return True
+        seen = self.access_token  # taken before the lock: another thread may renew while this one waits for it
         try:
-            with GlobalLock(self.__class__.__name__, True, self.access_token):
+            with GlobalLock(self.__class__.__name__, timeout=30):
                 # Account Manager renews this login ahead of expiry, from another process. This instance may still hold the
-                # login it loaded earlier, whose refresh token MDBList has already rotated: refreshing with it would fail and
-                # wipe the whole login. If the saved login differs from the one in hand, use the saved one instead.
+                # login it loaded earlier, whose refresh token MDBList has already rotated: refreshing with it would be
+                # refused. If the saved login differs from the one in hand, use the saved one instead.
+                renewal_over = self._wait_for_account_manager()
                 stored = self._stored_login()
                 if not stored[3]:
                     g.log("MDBList: the settings file cannot be read, not refreshing now", "warning")
                     return False
-                if stored[0] and stored[0] != self.access_token:
+                if stored[0] and stored[0] != seen:
                     g.log("MDBList login was renewed elsewhere - using the saved one")
                     self._adopt_stored_login(stored)
                     return True
+                if not stored[1]:  # signed out elsewhere: the token in hand is not sent again
+                    self._adopt_stored_login(stored)
+                    return False
+                if not renewal_over:
+                    g.log("MDBList: Account Manager is still renewing the login, not refreshing now")
+                    return False
+                if (g.get_float_runtime_setting(BACKOFF_KEY) or 0) > time.time():
+                    return False
                 sent_refresh_token = self.refresh_token
                 g.log("MDBList Token requires refreshing...")
                 response = self._oauth_post(
                     "token/",
                     {
                         "grant_type": "refresh_token",
-                        "refresh_token": self.refresh_token,
+                        "refresh_token": sent_refresh_token,
                         "client_id": self.client_id,
                     },
                 )
-                if response is not None and response.status_code == 200:
-                    self._save_oauth_settings(response.json())
+                status = None if response is None else response.status_code
+                data = self._reply_json(response)
+                if status == 200 and data.get("access_token"):
+                    self._save_oauth_settings(data)
                     self._check_rotated_login_saved(sent_refresh_token)
+                    g.clear_runtime_setting(BACKOFF_KEY)
                     g.log("Refreshed MDBList Token")
                     return True
+                refused = status in (400, 401) and data.get("error") == "invalid_grant"
+                # a run that started while the request was out may still be writing the new login
+                renewal_over = self._wait_for_account_manager() if refused else True
                 stored = self._stored_login()
                 if stored[1] and stored[1] != sent_refresh_token:
                     # the login was rotated by someone else while this refresh was in flight - theirs is the live one, keep it
@@ -206,17 +254,37 @@ class MDBListAPI(ApiBase):
                 if not stored[3]:
                     g.log("MDBList token refresh failed and the saved login cannot be read, keeping it", "warning")
                     return False
-                g.log("MDBList token refresh failed, clearing auth", "error")
-                self._clear_auth_settings()
-                xbmcgui.Dialog().notification(g.ADDON_NAME, g.get_language_string(31163))
+                if refused:
+                    if not renewal_over:
+                        g.log("MDBList: Account Manager is still renewing the login, keeping it", "warning")
+                        return False
+                    if stored[1] == sent_refresh_token:
+                        self._signed_out(sent_refresh_token)
+                    else:
+                        self._adopt_stored_login(stored)
+                    return False
+                g.set_runtime_setting(BACKOFF_KEY, time.time() + REFRESH_BACKOFF)
+                reason = "no answer" if status is None else f"HTTP {status}"
+                g.log(f"MDBList token refresh: {reason}, login kept", "warning")
                 return False
-        except RanOnceAlready:
+        except LockTimeout:
+            g.log("MDBList token refresh: another refresh is still running, giving up for now", "warning")
             stored = self._stored_login()
-            if stored[0] and stored[0] != self.access_token:
+            if stored[0] and stored[0] != seen:
                 self._adopt_stored_login(stored)
-            else:
-                self._load_settings()
-            return bool(self.access_token)
+                return bool(self.access_token)
+            return False
+
+    @staticmethod
+    def _reply_json(response):
+        """The reply body as a dict; {} when there is no reply or the body is not a JSON object."""
+        if response is None:
+            return {}
+        try:
+            data = response.json()
+        except ValueError:
+            return {}
+        return data if isinstance(data, dict) else {}
 
     @staticmethod
     def _stored_login():
@@ -268,17 +336,33 @@ class MDBListAPI(ApiBase):
         xbmcgui.Dialog().ok(g.ADDON_NAME, g.get_language_string(30950))
 
     def _clear_auth_settings(self):
+        """Everything, the typed API key included (sign out)."""
         g.clear_setting("mdblist.apikey")
+        self.api_key = None
+        self._clear_login()
+
+    def _clear_login(self):
+        """The device sign-in only: the API key the user typed stays."""
         g.clear_setting("mdblist.auth")
         g.clear_setting("mdblist.refresh")
         g.clear_setting("mdblist.expires")
         g.clear_setting(self.username_setting_key)
         g.clear_setting(self.is_supporter_setting_key)
-        self.api_key = None
         self.access_token = None
         self.refresh_token = None
         self.token_expires = 0.0
         self.username = None
+
+    def _signed_out(self, refused_refresh_token):
+        """MDBList refused the refresh token: remove the sign-in, tell Account Manager which one, and say so once per login."""
+        mark = hashlib.sha256(refused_refresh_token.encode("utf-8")).hexdigest()[:16]
+        xbmcgui.Window(10000).setProperty(REFUSED_PROP, mark)  # Account Manager then stops sending this login back
+        self._clear_login()
+        g.log("MDBList signed out: the refresh token was refused (invalid_grant)", "warning")
+        if g.get_runtime_setting(SIGNED_OUT_NOTICE) == mark:
+            return
+        g.set_runtime_setting(SIGNED_OUT_NOTICE, mark)
+        xbmcgui.Dialog().notification(g.ADDON_NAME, g.get_language_string(31911))
 
     def _save_oauth_settings(self, response):
         if "access_token" in response:
@@ -507,7 +591,12 @@ class MDBListAPI(ApiBase):
             status = response.status_code
             if not (response.ok or status == 429):
                 g.log(f"MDBList account info: HTTP {status}", "warning")
-                _offline("sign-in refused - authorise again" if status == 401 else f"HTTP {status} from MDBList")
+                if status != 401:
+                    _offline(f"HTTP {status} from MDBList")
+                elif self.refresh_token:  # kept: the renewal did not get through, MDBList has not refused the login
+                    _offline("sign-in not renewed yet - trying again later")
+                else:
+                    _offline("sign-in refused - authorise again")
                 return
             data = account_window.reply(response)
             stats = {}

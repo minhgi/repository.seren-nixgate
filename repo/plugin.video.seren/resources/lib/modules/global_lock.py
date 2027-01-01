@@ -34,6 +34,10 @@ class GlobalLock:
             g.clear_runtime_setting(self._create_key("Running"))
             raise RanOnceAlready(f"Lock name: {self._lock_name}, Checksum: {self._check_sum}")
 
+    def allow_rerun(self):
+        """The locked work did not get done: do not mark this check sum as run."""
+        self._run_once = False
+
     def __enter__(self):
         self._run()
         return self

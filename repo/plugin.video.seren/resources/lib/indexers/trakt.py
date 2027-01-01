@@ -1,4 +1,4 @@
-import contextlib
+import hashlib
 import threading
 import time
 from functools import cached_property
@@ -6,6 +6,7 @@ from functools import wraps
 from urllib import parse
 
 import xbmc
+import xbmcaddon
 import xbmcgui
 
 from . import valid_id_or_none
@@ -18,6 +19,7 @@ from resources.lib.modules.exceptions import RanOnceAlready
 from resources.lib.modules.global_lock import GlobalLock
 from resources.lib.modules import account_rows, account_window, api_limit
 from resources.lib.modules.globals import g
+from resources.lib.modules.settings_cache import _fresh_addon
 
 CLOUDFLARE_ERROR_MSG = "Service Unavailable - Cloudflare error"
 
@@ -142,36 +144,30 @@ def trakt_guard_response(func):
 
             if response.status_code == 400 and response.url in _OAUTH_DEVICE_TOKEN_URLS:
                 return response
-            if response.status_code == 400 and response.url in _OAUTH_TOKEN_URLS:
-                _reset_trakt_auth()
-                raise AuthFailure("Unable to refresh Trakt auth")
+            if response.status_code in (400, 401) and len(args) > 1 and str(args[1]).strip("/") == "oauth/token":
+                return response  # a renewal: try_refresh_token decides what the refusal means for the login
 
             if response.status_code == 403:
-                g.log("Trakt: invalid API key or unapproved app, resetting auth", "error")
-                _reset_trakt_auth()
+                # a refused request (a block, a wrong app key) says nothing about the login: it is kept
+                g.log(f"Trakt: request refused (HTTP 403), login kept: {response.url}", "error")
                 g.cancel_directory()
                 return None
 
             if response.status_code == 401:
-                import inspect
-
-                if inspect.stack(1)[1][3] == "try_refresh_token":
-                    if g.get_bool_setting("general.watchAccountNotifications", True):
-                        xbmcgui.Dialog().notification(g.ADDON_NAME, g.get_language_string(30340))
-                    g.log(
-                        "Attempts to refresh Trakt token have failed. User intervention is required",
-                        "error",
-                    )
-                else:
-                    with contextlib.suppress(RanOnceAlready):
-                        with GlobalLock("trakt.oauth", run_once=True, check_sum=method_class.access_token):
-                            if method_class.refresh_token is not None:
-                                method_class.try_refresh_token(True)
-                            if method_class.refresh_token is None and method_class.username is not None:
-                                if g.get_bool_setting("general.watchAccountNotifications", True):
-                                    xbmcgui.Dialog().ok(g.ADDON_NAME, g.get_language_string(30340))
-                    if method_class.refresh_token is not None:
-                        return func(*args, **kwargs)
+                used_token = method_class.access_token
+                try:
+                    with GlobalLock("trakt.oauth", run_once=True, check_sum=used_token) as lock:
+                        if method_class.refresh_token is not None:
+                            method_class.try_refresh_token(True)
+                            if method_class.refresh_token is not None and method_class.access_token == used_token:
+                                lock.allow_rerun()  # the login was kept but not renewed: a later request may try again
+                        if method_class.refresh_token is None and method_class.username is not None:
+                            if g.get_bool_setting("general.watchAccountNotifications", True):
+                                xbmcgui.Dialog().ok(g.ADDON_NAME, g.get_language_string(30340))
+                except RanOnceAlready:
+                    method_class._load_settings()  # renewed by another thread: retry with its login
+                if method_class.refresh_token is not None:
+                    return func(*args, **kwargs)
 
             if response.status_code == 423:
                 xbmcgui.Dialog().notification(g.ADDON_NAME, TRAKT_STATUS_CODES.get(response.status_code))
@@ -188,6 +184,8 @@ def trakt_guard_response(func):
             )
 
             return response
+        except AuthFailure:
+            raise  # signed out, already said: no "cannot reach Trakt" pop-up
         except LimitPaused:
             raise  # its own notice has been shown (modules/api_limit.py): no "cannot reach Trakt" pop-up
         except requests.exceptions.ConnectionError as e:
@@ -208,7 +206,20 @@ _GONE_CLIENT_ID = "264f8ecd14c879e372548c61545f1d27ff56fccfc043c4fa2a49346df4b6e
 _DEV_CLIENT_ID = "z1yQtWkeJj6CwT4rXrDeCXMkqnZVf51rwlB_WzVVGaQ"  # the Development app (3.9.277-3.9.278)
 _RETIRED_CLIENT_IDS = (_GONE_CLIENT_ID, _DEV_CLIENT_ID)  # a stored copy of one of them, and any login made with it, is dropped on load
 _OAUTH_DEVICE_TOKEN_URLS = ("https://auth.trakt.tv/oauth/device/token", "https://api.trakt.tv/oauth/device/token")
-_OAUTH_TOKEN_URLS = ("https://auth.trakt.tv/oauth/token", "https://api.trakt.tv/oauth/token")
+REFRESH_BACKOFF = 300  # seconds without a new renewal after one that failed but was not a refusal
+BACKOFF_KEY = "trakt.refresh.backoff"
+REFUSED_KEY = "trakt.refresh.refused"  # "<fingerprint>|<time>": first refusal of a login while Account Manager was starting
+PROBLEM_KEY = "trakt.refresh.problem"  # fingerprint of the login a "problem with your authorization" notice was shown for
+# Home window properties of Account Manager
+AM_RUN_PROP = "accountmgr.trakt.renew.running"  # start time of a run that renews this login and writes it here
+AM_RUN_STALE = 120  # Account Manager ignores a run older than this, so does Seren
+AM_WAIT = 25  # longest wait for such a run
+AM_START_PROP = "accountmgr.trakt.repair"  # "starting" until its start-up renewal (which sets no AM_RUN_PROP) has been written here
+AM_START_LIMIT = 600  # a refused login is kept no longer than this because of it
+AM_ID = "script.module.accountmgr"
+AM_ASK = f"RunScript({AM_ID},action=traktRenew)"  # its 6-hourly check, now: takes over TMDb Helper's login if newer and saves it here
+AM_ASK_WAIT = 30  # seconds for that login to arrive; Account Manager does not say when it has nothing to send
+ASKED_KEY = "trakt.refresh.asked"  # fingerprint of the refused login Account Manager was asked about
 
 class TraktAPI(ApiBase):
     """
@@ -579,7 +590,8 @@ class TraktAPI(ApiBase):
 
     def try_refresh_token(self, force=False):
         """
-        Attempts to refresh current Trakt Auth Token
+        Attempts to refresh current Trakt Auth Token. The login is removed only when Trakt refuses the refresh token that is
+        still the saved one; any other failure keeps it and waits before the next try.
         :param force: Set to True to force refresh
         :return: None
         """
@@ -588,24 +600,211 @@ class TraktAPI(ApiBase):
         if not force and self.token_expires > float(time.time()):
             return
 
+        if (g.get_float_runtime_setting(BACKOFF_KEY) or 0) > time.time():
+            return
+
+        seen = self.access_token
         try:
-            with GlobalLock(self.__class__.__name__, True, self.access_token):
+            lock = GlobalLock(self.__class__.__name__, True, seen)
+            with lock:
+                if (g.get_float_runtime_setting(BACKOFF_KEY) or 0) > time.time():
+                    lock.allow_rerun()  # it failed in another thread while this one waited: not done, but not now
+                    return
+                # Account Manager and TMDb Helper renew this login too, and Trakt then refuses the older refresh token: what
+                # counts is the login saved now, not the one this object (or the settings cache) holds
+                renewal_over = self._wait_for_account_manager()
+                stored = self._stored_login()
+                if not stored[3]:
+                    self._keep_login(lock, "the settings file cannot be read", 30)
+                    return
+                if not stored[1] or (stored[0] and stored[0] != seen) or (not force and stored[2] > time.time()):
+                    g.log("Trakt login was changed elsewhere - using the saved one")
+                    self._adopt_stored_login(lock, stored)
+                    return
+                if not renewal_over:
+                    self._keep_login(lock, "Account Manager is still renewing the login", 30)
+                    return
+                sent = stored[1]
                 g.log("Trakt Token requires refreshing...")
-                response = self.post(
-                    "/oauth/token",
-                    {
-                        "refresh_token": self.refresh_token,
-                        "client_id": self.client_id,
-                        **self._secret_data(),
-                        "redirect_uri": "urn:ietf:wg:oauth:2.0:oob",
-                        "grant_type": "refresh_token",
-                    },
-                ).json()
-                self._save_settings(response)
-                g.log("Refreshed Trakt Token")
+                try:
+                    response = self.post(
+                        "/oauth/token",
+                        {
+                            "refresh_token": sent,
+                            "client_id": self.client_id,
+                            **self._secret_data(),
+                            "redirect_uri": "urn:ietf:wg:oauth:2.0:oob",
+                            "grant_type": "refresh_token",
+                        },
+                    )
+                except Exception:
+                    self._keep_login(lock, "no answer")
+                    raise
+                status = None if response is None else response.status_code
+                data = self._reply_json(response)
+                if status in (200, 201) and data.get("access_token"):
+                    self._save_settings(data)
+                    self._check_rotated_login_saved(sent)
+                    g.log("Refreshed Trakt Token")
+                    return
+                refused = status in (400, 401) and data.get("error") == "invalid_grant"
+                # a run that started while the request was out may still be writing the new login
+                renewal_over = self._wait_for_account_manager() if refused else True
+                stored = self._stored_login()
+                if stored[3] and (stored[1] != sent or (stored[0] and stored[0] != seen)):
+                    g.log("Trakt login was changed elsewhere during the renewal - using the saved one")
+                    self._adopt_stored_login(lock, stored)
+                    return
+                if not refused:
+                    self._keep_login(lock, "no usable reply" if status is None else f"HTTP {status}")
+                    if status in (400, 401):
+                        self._notify_problem(sent)
+                    return
+                if not stored[3]:
+                    self._keep_login(lock, "refused, but the saved login cannot be read")
+                    return
+                if not renewal_over or self._account_manager_starting(sent):
+                    self._keep_login(lock, "refused, but Account Manager may be about to save a newer login", 30)
+                    return
+                newer, decided = self._ask_account_manager(seen, sent)
+                if newer:
+                    g.log("Trakt login was renewed elsewhere - using the one Account Manager sent")
+                    self._adopt_stored_login(lock, newer)
+                    return
+                if not decided:
+                    self._keep_login(lock, "refused, and Account Manager cannot be asked yet or has not finished", 30)
+                    return
+                g.log("Trakt signed out: the refresh token was refused (invalid_grant)", "warning")
+                self.access_token = self.refresh_token = self.username = None
+                self.token_expires = 0
+                _reset_trakt_auth()
+                raise AuthFailure("Unable to refresh Trakt auth")
         except RanOnceAlready:
             self._load_settings()
             return
+
+    @staticmethod
+    def _keep_login(lock, reason, pause=REFRESH_BACKOFF):
+        g.set_runtime_setting(BACKOFF_KEY, time.time() + pause)
+        lock.allow_rerun()
+        g.log(f"Trakt token refresh: {reason}, login kept", "warning")
+
+    @staticmethod
+    def _reply_json(response):
+        """The reply body as a dict; {} when there is no reply or the body is not a JSON object."""
+        if response is None:
+            return {}
+        try:
+            data = response.json()
+        except ValueError:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    @staticmethod
+    def _fingerprint(token):
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()[:16]
+
+    def _notify_problem(self, sent):
+        """Trakt rejected the renewal for another reason than the login itself: say so once per login."""
+        mark = self._fingerprint(sent)
+        if g.get_runtime_setting(PROBLEM_KEY) == mark:
+            return
+        g.set_runtime_setting(PROBLEM_KEY, mark)
+        if g.get_bool_setting("general.watchAccountNotifications", True):
+            xbmcgui.Dialog().notification(g.ADDON_NAME, g.get_language_string(30340))
+
+    @staticmethod
+    def _wait_for_account_manager():
+        """Account Manager renews this login from another process; until the new one is written here, the one saved here is
+        refused. Returns False when it is still at it after AM_WAIT seconds."""
+        deadline = time.monotonic() + AM_WAIT
+        while True:
+            try:
+                started = float(xbmcgui.Window(10000).getProperty(AM_RUN_PROP) or 0)
+            except (TypeError, ValueError):
+                return True
+            if not started or not 0 <= time.time() - started < AM_RUN_STALE:
+                return True
+            if time.monotonic() >= deadline or g.wait_for_abort(0.25):
+                return False
+
+    def _account_manager_starting(self, sent):
+        """True while Account Manager's start-up renewal has yet to be written here, for AM_START_LIMIT at most per login."""
+        if xbmcgui.Window(10000).getProperty(AM_START_PROP) != "starting":
+            return False
+        mark, _, since = str(g.get_runtime_setting(REFUSED_KEY) or "").partition("|")
+        if mark != self._fingerprint(sent):
+            g.set_runtime_setting(REFUSED_KEY, f"{self._fingerprint(sent)}|{int(time.time())}")
+            return True
+        return time.time() - int(since or 0) < AM_START_LIMIT
+
+    def _ask_account_manager(self, seen, sent):
+        """TMDb Helper may have renewed this login first, and Account Manager passes that on only every 6 hours: ask it to do so
+        now, once per refused login, and wait. Returns (the newer saved login or None, False when it is too early to sign out)."""
+        mark = self._fingerprint(sent)
+        if g.get_runtime_setting(ASKED_KEY) == mark:
+            return None, True
+        try:
+            if xbmcaddon.Addon(AM_ID).getSetting("sync.tk.service") != "true":
+                return None, True  # its Trakt sync is off: the request would do nothing
+        except RuntimeError:
+            return None, True  # not installed, or disabled
+        if xbmc.getCondVisibility("Window.IsVisible(addonsettings)"):
+            return None, False  # Account Manager skips its run while a settings window is open: ask at the next refusal
+        g.set_runtime_setting(ASKED_KEY, mark)
+        g.log("Trakt refused the login - asking Account Manager for a newer one")
+        xbmc.executebuiltin(AM_ASK)
+        deadline = time.monotonic() + AM_ASK_WAIT
+        while time.monotonic() < deadline:
+            if g.wait_for_abort(0.5):
+                return None, False
+            stored = self._stored_login()
+            if stored[3] and stored[0] != seen and stored[1] != sent:  # both: each value is saved on its own
+                return stored, True
+        renewal_over = self._wait_for_account_manager()  # near its expiry Account Manager renews the login itself
+        stored = self._stored_login()
+        if stored[3] and (stored[1] != sent or (stored[0] and stored[0] != seen)):
+            return stored, True
+        return None, renewal_over and stored[3]
+
+    @staticmethod
+    def _stored_login():
+        """The Trakt login saved in Kodi right now - (access token, refresh token, expiry, readable) - read straight from the
+        file, not through Seren's settings cache. readable is False, with no login, while settings.xml is being written."""
+        addon, whole = _fresh_addon()
+        if not whole:
+            return None, None, 0.0, False
+        try:
+            expires = float(addon.getSetting("trakt.expires") or 0)
+        except ValueError:
+            expires = 0.0
+        return addon.getSetting("trakt.auth") or None, addon.getSetting("trakt.refresh") or None, expires, True
+
+    def _adopt_stored_login(self, lock, stored):
+        self.access_token, self.refresh_token, self.token_expires = stored[:3]
+        if not self.refresh_token:
+            self.username = None
+        g.SETTINGS_CACHE.clear_cache()  # every request loads the login from the cache, which may still hold the old one
+        lock.allow_rerun()  # nothing was renewed: this login still has its own renewal to come
+
+    def _check_rotated_login_saved(self, sent):
+        """Trakt has just replaced the refresh token. A save made while settings.xml was being written is dropped, so save
+        again while the file still holds the token that was sent (never over a newer login from elsewhere)."""
+        access, refresh, expires = self.access_token, self.refresh_token, self.token_expires
+        for _ in range(5):
+            stored = self._stored_login()
+            if stored[3]:
+                if stored[0] == access and stored[1] == refresh:  # each value is saved on its own: check both
+                    return
+                if stored[1] not in (sent, refresh):
+                    return  # a newer login, or a sign-out, from elsewhere
+            time.sleep(0.5)
+            addon, whole = _fresh_addon()  # not g.set_setting: Seren's cache already holds these values and would skip them
+            if whole:
+                addon.setSetting("trakt.auth", access)
+                addon.setSetting("trakt.refresh", refresh)
+                addon.setSetting("trakt.expires", str(int(expires)))
+        g.log("Trakt login did NOT save - authorize again if Trakt stops working", "warning")
 
     # endregion
 

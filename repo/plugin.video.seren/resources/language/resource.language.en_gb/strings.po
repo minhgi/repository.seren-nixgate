@@ -8618,3 +8618,7 @@ msgstr ""
 msgctxt "#31910"
 msgid "A library sync between your services is running right now. Try again in a minute or two."
 msgstr ""
+
+msgctxt "#31911"
+msgid "MDBList sign-in expired - authorize again in the settings"
+msgstr "MDBList sign-in expired - authorize again in the settings"

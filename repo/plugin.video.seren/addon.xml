@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.seren" version="4.0.10" name="Seren" provider-name="Nixgates">
+<addon id="plugin.video.seren" version="4.0.15" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -66,7 +66,23 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>Changelog 4.0.9
+        <news>Changelog 4.0.15
+[FIX] Trakt: when TMDb Helper has renewed the login first, Seren now gets the new one from Account Manager instead of signing out (needs Account Manager's Trakt sync switched on).
+
+Changelog 4.0.14
+[FIX] Trakt: a failed renewal no longer deletes a newer login saved by Account Manager. Seren signs out only when Trakt refuses the login that is still saved.
+
+Changelog 4.0.13
+[FIX] Trakt: after a renewal that got no usable reply, waiting requests no longer send it again.
+
+Changelog 4.0.12
+[FIX] MDBList: Revoke is shown while an API key is saved, Seren waits while Account Manager renews the login, and a refused login is not sent back by Account Manager.
+[FIX] Trakt: a refused request (403) no longer signs you out.
+
+Changelog 4.0.11
+[FIX] MDBList: Seren stays signed in when MDBList cannot be reached. It signs out only when MDBList refuses the login, and then keeps your API key.
+
+Changelog 4.0.9
 [FIX] Anime: spin-offs and films named like &quot;Show S2 - 04&quot; or &quot;Movie 04&quot; are no longer listed for the main show's episodes.
 [FIX] Anime numbered straight through, such as One Piece: releases and packs named S01E1150 can now be listed and played.
 
