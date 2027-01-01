@@ -1,3 +1,6 @@
+[B]4.0.19[/B]
+[NEW] Simkl manager: Unwatched Seasons and Unwatched Episodes, as in the Trakt, MDBList and WeTrakr managers.
+
 [B]4.0.18[/B]
 [CHANGE] A source list is now reused for 12 hours instead of 1, also after a restart. It is still 1 hour for an episode that aired in the last day and when nothing passes your filters. If nothing in an older list starts, Seren searches again once.
 [CHANGE] Switching a provider, a debrid service or a search setting makes Seren search again.

@@ -299,11 +299,14 @@ class TraktContextMenu:
                     self.dialog_list.append(g.get_language_string(31087))
             else:
                 self.dialog_list.extend([g.get_language_string(31086), g.get_language_string(31087)])
+            self._handle_unwatched_pickers("simkl", item_information, item_type)
             self._handle_watched_picker(item_type, 31086, 31087)
             self.dialog_list.append(g.get_language_string(31090))
             options.update(
                 {
                     g.get_language_string(31851): {"method": self._simkl_watched_episodes, "info_key": "info"},
+                    g.get_language_string(31664): {"method": self._simkl_unwatched_seasons, "info_key": "info"},
+                    g.get_language_string(31665): {"method": self._simkl_unwatched_episodes, "info_key": "info"},
                     g.get_language_string(31086): {
                         "method": self._simkl_mark_watched,
                         "info_key": "info",
@@ -541,7 +544,7 @@ class TraktContextMenu:
             self.dialog_list.append(g.get_language_string(30274).format(display_type))
 
     def _handle_unwatched_pickers(self, service, item_information, item_type):
-        """Unwatched Seasons / Unwatched Episodes, directly after the watched toggle of the Trakt, MDBList and WeTrakr menus (shows, seasons and
+        """Unwatched Seasons / Unwatched Episodes, directly after the watched toggle of the Trakt, MDBList, Simkl and WeTrakr menus (shows, seasons and
         episodes). Gated on that service's LOCAL data only: shown when it holds something watched for the show, no request is made."""
         if item_type not in ("tvshow", "season", "episode"):
             return
@@ -551,6 +554,10 @@ class TraktContextMenu:
         try:
             if service == "trakt":
                 has_watched = unwatched_picker.trakt_has_watched(self._get_show_id(info))
+            elif service == "simkl":
+                has_watched = unwatched_picker.simkl_has_watched(
+                    info.get("tmdb_id") if item_type == "tvshow" else info.get("tmdb_show_id")
+                )
             elif service == "wetrakr":
                 has_watched = unwatched_picker.wetrakr_has_watched(
                     info.get("tmdb_id") if item_type == "tvshow" else info.get("tmdb_show_id")
@@ -602,7 +609,7 @@ class TraktContextMenu:
         from resources.lib.modules import unwatched_picker
 
         api = None
-        if service != "wetrakr":
+        if service in ("trakt", "mdblist"):
             api = self.trakt_api if service == "trakt" else self.mdblist_api
         unwatched_picker.run(service, info, kind, api, f"{g.ADDON_NAME}: {self.header_text}")
 
@@ -617,6 +624,12 @@ class TraktContextMenu:
 
     def _mdblist_unwatched_episodes(self, info):
         self._run_unwatched_picker("mdblist", info, "episodes")
+
+    def _simkl_unwatched_seasons(self, info):
+        self._run_unwatched_picker("simkl", info, "seasons")
+
+    def _simkl_unwatched_episodes(self, info):
+        self._run_unwatched_picker("simkl", info, "episodes")
 
     def _wetrakr_unwatched_seasons(self, info):
         self._run_unwatched_picker("wetrakr", info, "seasons")

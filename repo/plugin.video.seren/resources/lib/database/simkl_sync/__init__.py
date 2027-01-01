@@ -372,6 +372,19 @@ class SimklSyncDatabase(Database):
             "UPDATE shows SET watched_episodes_count=0, last_watched_at=NULL WHERE tmdb_id=?", (tmdb_id,)
         )
 
+    def lower_show_watched_locally(self, tmdb_id, count):
+        """Take removed episodes off a show's watched total. Only when one row holds this TMDb id (several anime entries can share one).
+        The next sync reads the real total."""
+        try:
+            rows = self.fetchall("SELECT simkl_id FROM shows WHERE tmdb_id=?", (tmdb_id,))
+            if len(rows) == 1:
+                self.execute_sql(
+                    "UPDATE shows SET watched_episodes_count=MAX(0, watched_episodes_count-?) WHERE simkl_id=?",
+                    (int(count), rows[0]["simkl_id"]),
+                )
+        except Exception:
+            g.log_stacktrace()  # a local failure must not hide a removal that went through
+
     def upsert_movie_watched_locally(self, simkl_id, tmdb_id, imdb_id):
         """Write-through for the scrobbler (player.py), which - unlike the context-menu
         toggle's mark_movie_watched_locally - may be marking an item with no existing

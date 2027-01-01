@@ -1,10 +1,11 @@
 """Unwatched Seasons / Unwatched Episodes: tick the seasons or episodes of one show to mark as unwatched.
 
-Trakt and MDBList entries of the item context menu. What can be ticked comes from that service's LOCAL sync data (nothing is asked of the
-service while the menu is built or while the picker opens). The removal goes out as ONE request per service (a loop of single-item
+Trakt, MDBList and Simkl entries of the item context menu. For Trakt and MDBList what can be ticked comes from that service's LOCAL sync
+data (nothing is asked of the service while the menu is built or while the picker opens). The removal goes out as ONE request per service (a loop of single-item
 requests would run into Trakt's write rate limit part-way): to the service whose menu it is first, then, when cross-sync is on, as one
-request to each other connected service (cross_sync.mirror_bulk_unwatched). Simkl has no local season / episode rows, so it has no
-entry of its own and only receives the mirrored removal.
+request to each other connected service (cross_sync.mirror_bulk_unwatched). Simkl has no local season / episode rows: its entry is offered
+from the local show totals, and its list is Simkl's own answer, asked when the entry is picked, reduced to the seasons / episodes that
+are numbered there as on TMDb.
 
 A removal is written to the local database only after the service has confirmed it removed something.
 
@@ -148,6 +149,56 @@ def mdblist_has_watched(show_tmdb_id):
     return bool(episodes or bulk_seasons or whole_show)
 
 
+def simkl_has_watched(show_tmdb_id):
+    """Menu gate, no request: Simkl's local show totals (Watching and Completed shows only; there are no season / episode rows)."""
+    if not show_tmdb_id:
+        return False
+    from resources.lib.database.simkl_sync import SimklSyncDatabase
+
+    row = SimklSyncDatabase().fetchone("SELECT MAX(watched_episodes_count) AS watched FROM shows WHERE tmdb_id=?", (show_tmdb_id,))
+    return bool(row and row["watched"])
+
+
+def simkl_rows(tmdb_id, kind):
+    """(counts {season: watched}, [(season, number, title)], how many watched seasons / episodes are left out) from Simkl's answer about
+    the show, or None when it cannot be told. Only what is numbered on Simkl as on TMDb is listed: a season by its episode count, an
+    episode by title and air date. Specials are never listed."""
+    from resources.lib.modules import watched_picker
+
+    state = watched_picker.simkl_state(tmdb_id)
+    if state is None:
+        return None
+    watched = state[0]
+    if not watched:
+        return {}, [], 0
+    seasons = sorted({s for s, _ in watched if s > 0})
+    if kind == KIND_SEASONS:
+        from resources.lib.modules import cross_sync
+        from resources.lib.modules.bridgeSync import _SEASON_TOLERANCE
+
+        lists = {}
+        if seasons:  # every season in one check
+            try:
+                lists = cross_sync._simkl_check()._numbering_lists(int(tmdb_id), seasons)
+            except Exception:
+                g.log_stacktrace()
+                return None
+        if lists is None:
+            return None
+        counts = {}
+        for season in seasons:
+            ours, theirs = lists[season]
+            if ours and theirs and abs(len(ours) - len(theirs)) <= _SEASON_TOLERANCE:
+                counts[season] = sum(1 for s, _ in watched if s == season)
+        return counts, [], len({s for s, _ in watched}) - len(counts)
+    aired = watched_picker.aired_episodes(tmdb_id)
+    if aired is None:
+        return None
+    same = watched_picker.simkl_same_seasons(tmdb_id, seasons)
+    rows = [x for x in aired if x[0] > 0 and (x[0], x[1]) in watched and x[1] in same.get(x[0], ())]
+    return {}, rows, len(watched) - len(rows)
+
+
 def wetrakr_watched(show_tmdb_id):
     """({season: watched count}, [(season, number, None)]) of the show's episodes in the local copy of WeTrakr's watched marks (every
     row there is a watched episode; no titles are stored)."""
@@ -187,7 +238,11 @@ def _season_label(season, count=None):
     return g.get_language_string(STR_SEASON_WATCHED).format(season, count)
 
 
-def pick_seasons(counts, bulk_seasons=(), whole_show=False):
+def _heading(string_id, skipped):
+    return g.get_language_string(string_id) + (f" ({skipped} not listed)" if skipped else "")
+
+
+def pick_seasons(counts, bulk_seasons=(), whole_show=False, skipped=0):
     """Multi-select of the watched seasons. Returns (seasons, whole_show) or None when nothing was ticked."""
     rows = []  # (label, season or None for the whole-show row)
     if whole_show:
@@ -196,7 +251,7 @@ def pick_seasons(counts, bulk_seasons=(), whole_show=False):
         rows.append((_season_label(season, counts[season]) if season in counts else _season_label(season), season))
     if not rows:
         return None
-    chosen = xbmcgui.Dialog().multiselect(g.get_language_string(STR_PICK_SEASONS), [label for label, _ in rows])
+    chosen = xbmcgui.Dialog().multiselect(_heading(STR_PICK_SEASONS, skipped), [label for label, _ in rows])
     if not chosen:
         return None
     picked = [rows[i][1] for i in chosen]
@@ -205,7 +260,7 @@ def pick_seasons(counts, bulk_seasons=(), whole_show=False):
     return picked, False
 
 
-def pick_episodes(episodes):
+def pick_episodes(episodes, skipped=0):
     """Multi-select of the watched episodes. Returns {season: [numbers]} or None when nothing was ticked."""
     if not episodes:
         return None
@@ -213,7 +268,7 @@ def pick_episodes(episodes):
     for season, number, title in episodes:
         code = f"{season}x{number:02d}"
         labels.append(f"{code}. {title}" if title else code)
-    chosen = xbmcgui.Dialog().multiselect(g.get_language_string(STR_PICK_EPISODES), labels)
+    chosen = xbmcgui.Dialog().multiselect(_heading(STR_PICK_EPISODES, skipped), labels)
     if not chosen:
         return None
     result = {}
@@ -367,11 +422,85 @@ def _run_wetrakr(info, kind, header):
     g.trigger_widget_refresh()
 
 
+def _unwatch_from_simkl(tmdb_id, seasons, episodes):
+    """Simkl first; the copies only after Simkl says it removed something. Never a whole show."""
+    from resources.lib.database.simkl_sync import SimklSyncDatabase
+    from resources.lib.indexers.simkl import SimklAPI
+    from resources.lib.modules import cross_sync
+    from resources.lib.modules import outbox
+
+    episodes = {int(s): list(n) for s, n in episodes.items() if n}  # an empty season entry would remove the whole season
+    refused = any(int(s) == 0 for s in list(seasons) + list(episodes))
+    payload = None if refused else tmdb_payload(tmdb_id, seasons, episodes)
+    if payload is None:
+        return [("simkl", False, "nothing was sent")]
+    response = SimklAPI().post_json("sync/history/remove", payload)
+    removed = _removed_count(response, "deleted")
+    if removed <= 0:
+        if response and not (isinstance(response, dict) and isinstance(response.get("deleted"), dict)):
+            return [("simkl", False, "Simkl did not say what it removed - not copied to the other services")]
+        if response:
+            text = "nothing to remove there"
+        elif outbox.saved_recently("simkl"):
+            text = "saved - it will be sent when Simkl answers again"
+        else:
+            text = "failed"
+        return [("simkl", False, f"{text} - nothing else was changed")]
+    SimklSyncDatabase().lower_show_watched_locally(tmdb_id, removed)
+    return [("simkl", True, f"{removed} removed")] + cross_sync.mirror_bulk_unwatched("simkl", tmdb_id, seasons, episodes)
+
+
+def _run_simkl(info, kind, header):
+    from resources.lib.modules import watched_picker
+
+    tmdb_id = info.get("tmdb_id") if info["mediatype"] == "tvshow" else info.get("tmdb_show_id")
+    dialog = xbmcgui.Dialog()
+    found = None
+    if tmdb_id:
+        g.show_busy_dialog()
+        try:
+            found = simkl_rows(tmdb_id, kind)
+        finally:
+            g.close_busy_dialog()
+    if found is None:
+        dialog.ok(header, "The list could not be read. Nothing was changed.")
+        return
+    counts, rows, skipped = found
+    if not (counts if kind == KIND_SEASONS else rows):
+        if skipped and kind == KIND_SEASONS:
+            dialog.ok(header, "No season can be listed: Simkl numbers this show differently, or it could not be checked. Nothing was changed.")
+        elif skipped:
+            dialog.ok(header, g.get_language_string(watched_picker.STR_NONE_LISTABLE))
+        else:
+            dialog.ok(header, "Nothing is marked as watched on Simkl for this show.")
+        return
+    seasons, episodes = [], {}
+    if kind == KIND_SEASONS:
+        picked = pick_seasons(counts, skipped=skipped)
+        if picked is None:
+            return
+        seasons = picked[0]
+    else:
+        episodes = pick_episodes(rows, skipped)
+        if episodes is None:
+            return
+    g.show_busy_dialog()
+    try:
+        results = _unwatch_from_simkl(tmdb_id, seasons, episodes)
+    finally:
+        g.close_busy_dialog()
+    dialog.ok(header, "\n".join(f"{watched_picker.SERVICE_NAMES[key]}: {text}" for key, _, text in results))
+    g.container_refresh()
+    g.trigger_widget_refresh()
+
+
 def run(service, info, kind, api, header):
-    """Entry point of the context menu. service = "trakt" / "mdblist"; info = the item's info dict; kind = KIND_SEASONS / KIND_EPISODES;
-    api = that service's API object (None for "wetrakr"); header = the notification heading."""
+    """Entry point of the context menu. service = "trakt" / "mdblist" / "simkl" / "wetrakr"; info = the item's info dict;
+    kind = KIND_SEASONS / KIND_EPISODES; api = that service's API object (None for "simkl" and "wetrakr"); header = the heading."""
     if service == "wetrakr":
         return _run_wetrakr(info, kind, header)
+    if service == "simkl":
+        return _run_simkl(info, kind, header)
     mediatype = info["mediatype"]
     show_tmdb_id = info.get("tmdb_id") if mediatype == "tvshow" else info.get("tmdb_show_id")
     whole = False

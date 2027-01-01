@@ -233,9 +233,12 @@ def mirror_bulk_unwatched(source, show_tmdb_id, seasons, episodes, whole=False):
         except Exception as e:
             g.log(f"cross_sync: failed to mirror a bulk unwatched removal from {source} to {target}: {e}", "error")
             results.append((target, False, "failed"))
+    results.sort(key=lambda row: list(_BULK_NAMES).index(row[0]))
     if source != "wetrakr" and not whole:
-        mirror_bulk_unwatched_to_wetrakr(show_tmdb_id, seasons, episodes)
-    return sorted(results, key=lambda row: list(_BULK_NAMES).index(row[0]))
+        answer = mirror_bulk_unwatched_to_wetrakr(show_tmdb_id, seasons, episodes)
+        if answer:
+            results.append(("wetrakr", *answer))
+    return results
 
 
 def _push_bulk_unwatched_to_trakt(payload, show_tmdb_id, seasons, episodes, whole):
@@ -1062,6 +1065,7 @@ def mirror_bulk_unwatched_to_wetrakr(show_tmdb_id, seasons, episodes):
         return send_bulk_unwatched_to_wetrakr(api, show_tmdb_id, seasons, episodes)[:2]
     except Exception as e:
         g.log(f"cross_sync: failed to mirror a bulk unwatched removal to wetrakr: {e}", "error")
+        return False, "failed"
 
 
 def mirror_bulk_watched_to_wetrakr(show_tmdb_id, episodes):
