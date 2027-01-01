@@ -4,6 +4,8 @@ Routes to the appropriate data source based on content type:
 - Anime episodes  → AniSkip + Anime-Skip (existing clients in modules/anime/)
 - TV episodes     → TheIntroDB
 - Movies          → TheIntroDB
+- What is still missing after that → introdb.app, then introhater.com (modules/skip/extra_sources.py). They only fill
+  gaps, each has its own switch, and they are asked after `ready` so they never hold back what is already known.
 
 For anime, TheIntroDB (which has community submissions for popular anime via TMDB ids) fills every segment type
 that is switched on (skip.intro/recap/credits/preview) and that AniSkip / Anime-Skip did not supply. It never
@@ -55,10 +57,13 @@ class SkipHandler:
         # Unified result map. Each value is a list of (start, end) tuples, end may be None.
         self.segments = {}
 
-        # Per-segment data source label (for diagnostics): "aniskip" | "anime_skip" | "theintrodb"
+        # Per-segment data source label (for diagnostics): "aniskip" | "anime_skip" | "theintrodb" |
+        # "introdb.app" | "introhater.com"
         self.sources = {}
 
         self.ready = False
+        self.lookup_done = False  # True once the extra sources have been asked too
+        self._absent = set()  # segment types a source says do not exist
         # Films only: (scene during credits, scene after credits) from TMDB, None when unknown. Looked up AFTER the skip
         # segments (so skip overlays never wait for it); stingers_ready says the lookup is over, whatever the outcome.
         self.stingers = None
@@ -152,6 +157,14 @@ class SkipHandler:
             g.log(f"SkipHandler error: {e}", "warning")
         finally:
             self.ready = True
+
+        # After ready: a slow or dead extra source must not hold back what is already known
+        try:
+            self._fill_gaps()
+        except Exception as e:
+            g.log(f"SkipHandler: extra sources failed: {e}", "debug")
+        finally:
+            self.lookup_done = True
 
         self._resolve_stingers()
 
@@ -283,6 +296,7 @@ class SkipHandler:
             )
             if not data:
                 return
+            self._absent.update(data.get("absent") or [])
 
             for seg_type in ("intro", "recap", "credits", "preview"):
                 if seg_type in self.segments:
@@ -300,3 +314,59 @@ class SkipHandler:
 
         except Exception as e:
             g.log(f"TheIntroDB lookup failed: {e}", "debug")
+
+    def _gaps(self):
+        """Types worth asking the extra sources for. Films: only the credits (Skip Credits and the Stay seated card)."""
+        if self.is_movie:
+            if not (g.get_bool_setting("skip.credits") or g.get_bool_setting("skip.staySeated", True)):
+                return set()
+            return {"credits"} - set(self.segments) - self._absent
+        return set(self._missing_enabled_types()) - self._absent
+
+    def _overlaps_known(self, start, end, slack=5):
+        """True when the span lies over a segment already found by more than `slack` seconds (end None = to the end)."""
+        for segments in list(self.segments.values()):
+            for other_start, other_end in segments:
+                other_end = float("inf") if other_end is None else other_end
+                if min(end, other_end) - max(start, other_start or 0) > slack:
+                    return True
+        return False
+
+    def _fill_gaps(self):
+        """introdb.app, then introhater.com, for what is still missing. They never replace a segment already found."""
+        from resources.lib.modules.skip.extra_sources import SOURCES, valid_imdb_id
+
+        if not self._gaps():
+            return
+        season = episode = None
+        if not self.is_movie:
+            try:
+                season, episode = int(self._info.get("season") or 0), self.episode_number
+            except (TypeError, ValueError):
+                season, episode = 0, 0
+        # the show's id for an episode, never the episode's own (see _resolve_theintrodb)
+        imdb_id = valid_imdb_id(self._info.get("imdb_id" if self.is_movie else "tvshow.imdb_id"))
+        if not imdb_id or (not self.is_movie and (season < 1 or episode < 1)):
+            g.log("SkipHandler: extra sources not asked (no IMDb id, or no season and episode number)", "debug")
+            return
+
+        for name, setting, query, types in SOURCES:
+            wanted = self._gaps() & types
+            if not wanted or not g.get_bool_setting(setting, True):
+                continue
+            g.log(f"SkipHandler: asking {name} for {sorted(wanted)}", "debug")
+            try:
+                found, absent = query(imdb_id, season, episode, self.is_movie, self._info.get("duration"))
+            except Exception as e:
+                g.log(f"SkipHandler: {name} failed: {e}", "debug")
+                continue
+            self._absent |= absent
+            for seg_type in ("intro", "recap", "credits", "preview"):
+                if seg_type not in wanted or seg_type not in found:
+                    continue
+                if self._overlaps_known(*found[seg_type]):
+                    g.log(f"SkipHandler: {seg_type} {found[seg_type]} from {name} overlaps a known segment, ignored", "debug")
+                    continue
+                self.sources[seg_type] = name
+                self.segments[seg_type] = [found[seg_type]]
+                g.log(f"SkipHandler: {seg_type} {found[seg_type]} from {name}", "debug")

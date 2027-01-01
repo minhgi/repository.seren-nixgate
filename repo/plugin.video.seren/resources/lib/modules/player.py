@@ -1694,7 +1694,7 @@ class SerenPlayer(xbmc.Player):
 
         Re-entry on seek-back is detected and re-shows the overlay once per entry.
         Anime fallback timer (anime.skipFallback*) still applies when no API data
-        is available and the underlying handler reports anime content.
+        is available once every source has been asked and the content is anime.
         """
         if not self._skip_handler or not self._skip_handler.ready:
             return
@@ -1702,6 +1702,8 @@ class SerenPlayer(xbmc.Player):
         from resources.lib.modules.skip.skip_handler import end_segment_plausible
 
         current = int(self.current_time)
+        # read before the segments: once True, everything the sources will ever supply is in them
+        lookup_done = self._skip_handler.lookup_done
         segments = self._skip_handler.segments
 
         # Stay seated card for films (own branch: works even when every skip type is switched off)
@@ -1727,6 +1729,7 @@ class SerenPlayer(xbmc.Player):
                 seg_type == "intro"
                 and not seg_list
                 and self._skip_handler.is_anime
+                and lookup_done
                 and self._skip_fallback_duration > 0
             ):
                 seg_list = [(self._skip_fallback_delay,
@@ -1737,6 +1740,12 @@ class SerenPlayer(xbmc.Player):
                 offset = base_offset
                 start, end = seg_tup
 
+                if start is not None and not self._extra_segment_ok(seg_type, start):
+                    if (seg_type, idx) not in self._skip_guard_logged:
+                        self._skip_guard_logged.add((seg_type, idx))
+                        g.log(f"Skip: {seg_type} segment at {start}s ignored (wrong place for the length of the video)", "debug")
+                    continue
+
                 # Credits/preview in the first half of the video are bad data (at 0:00 they would open Playing Next or
                 # auto-skip at once): ignored, as is every one while the length of the video is unknown
                 if seg_type in ("credits", "preview") and not end_segment_plausible(start, self._skip_reference_duration()):
@@ -1744,7 +1753,7 @@ class SerenPlayer(xbmc.Player):
                     continue
 
                 # credits/preview with end=None means "runs to end of media" — handle below
-                ends_at_media_end = end is None
+                ends_at_media_end = end is None or self._runs_to_media_end(seg_type, end)
                 if ends_at_media_end:
                     try:
                         end = max(0, int(self.total_time) - 10)
@@ -1759,6 +1768,31 @@ class SerenPlayer(xbmc.Player):
 
                 # We've entered the segment for the first time (or re-entered after seek-back)
                 self._dispatch_segment(seg_type, start, end, offset, ends_at_media_end)
+
+    def _extra_segment_ok(self, seg_type, start):
+        """Times from the extra sources are also held against the length of the video: intro and recap start in its first
+        half, credits and preview in its last quarter. Segments of other sources pass."""
+        if self._skip_handler.sources.get(seg_type) not in ("introdb.app", "introhater.com"):
+            return True
+        total = self._skip_reference_duration()
+        if total <= 0:
+            return True
+        if seg_type in ("intro", "recap"):
+            return start < total * 0.5
+        return start >= total * 0.75
+
+    def _runs_to_media_end(self, seg_type, end):
+        """Credits/preview from the extra sources always carry an end time (TheIntroDB leaves it open at the end of the
+        file): within 15 s of the end of the video they count as running to the end, so Playing Next handles them."""
+        if seg_type not in ("credits", "preview"):
+            return False
+        if self._skip_handler.sources.get(seg_type) not in ("introdb.app", "introhater.com"):
+            return False
+        try:
+            total = float(self.total_time or 0)
+        except (TypeError, ValueError):
+            return False
+        return total > 0 and end >= total - 15
 
     def _skip_reference_duration(self):
         """Video length in seconds for the credits guard: the player's, else the metadata runtime, else 0 (unknown)."""
@@ -1793,7 +1827,7 @@ class SerenPlayer(xbmc.Player):
     def _check_stay_seated(self, current, segments):
         """Show the Stay seated card once, when the credits of a film with a credits scene begin.
 
-        The credits start comes from TheIntroDB (a credits segment in the second half of the film); without one there is
+        The credits start comes from TheIntroDB or introdb.app (a credits segment in the second half of the film); without one there is
         no card (nothing tells us where the credits begin). The card only shows within two minutes after that start."""
         handler = self._skip_handler
         if not handler.is_movie or not handler.stingers_ready:
@@ -1807,12 +1841,13 @@ class SerenPlayer(xbmc.Player):
         start = None
         if total >= 600:
             for seg_start, _seg_end in segments.get("credits") or []:
-                if seg_start is not None and total * 0.5 < seg_start < total:
+                if (seg_start is not None and total * 0.5 < seg_start < total
+                        and self._extra_segment_ok("credits", seg_start)):
                     start = seg_start
                     break
         if start is None:
             self._stay_seated_done = True
-            g.log("Stay seated: TheIntroDB does not know where the credits begin, no card", "debug")
+            g.log("Stay seated: no source knows where the credits begin, no card", "debug")
             return
 
         if current < start or current > start + 120:

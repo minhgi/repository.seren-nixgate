@@ -1,3 +1,6 @@
+[B]4.0.16[/B]
+[NEW] Skip segments: what TheIntroDB does not have is now looked up on introdb.app (TV episodes, credits of films) and introhater.com (TV episodes). Each has its own switch under the TheIntroDB key.
+
 [B]4.0.15[/B]
 [FIX] Trakt: when TMDb Helper has renewed the login first, Seren now gets the new one from Account Manager instead of signing out (needs Account Manager's Trakt sync switched on).
 

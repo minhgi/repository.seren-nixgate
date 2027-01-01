@@ -227,7 +227,7 @@ def query_segments(tmdb_id=None, imdb_id=None, tvdb_id=None, season=None, episod
     Returns:
         dict mapping segment_type -> list of segments (best-first), e.g.:
             {'intro': [{'start': 0.0, 'end': 95.5, 'score': 0.85}], 'credits': [...]}
-        Empty dict on failure or if media not in DB.
+        Empty dict on failure or if media not in DB. The key "absent" lists the types it says do not exist.
     """
     url, mode = _build_url(tmdb_id, imdb_id, tvdb_id, season, episode, is_movie, duration_ms=duration_ms)
     if not url:
@@ -253,5 +253,15 @@ def query_segments(tmdb_id=None, imdb_id=None, tvdb_id=None, season=None, episod
         segments = _pick_best_segments(data.get(seg_type, []), seg_type)
         if segments:
             result[seg_type] = segments
+
+    # a segment from 0 to 0 is TheIntroDB's way of saying "this one has none": the other sources are not asked for it
+    # (a null end_ms means "end of media", so only a real 0 counts)
+    absent = [
+        t for t in ("intro", "recap", "credits", "preview")
+        if t not in result
+        and any(isinstance(s, dict) and not s.get("start_ms") and s.get("end_ms") == 0 for s in data.get(t) or [])
+    ]
+    if absent:
+        result["absent"] = absent
 
     return result

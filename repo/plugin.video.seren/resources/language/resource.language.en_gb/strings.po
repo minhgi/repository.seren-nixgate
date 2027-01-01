@@ -4491,16 +4491,16 @@ msgid "Skip Intro"
 msgstr "Skip Intro"
 
 msgctxt "#30898"
-msgid "Show a Skip button when an intro segment is detected. Anime episodes use AniSkip + Anime-Skip, and TheIntroDB fills in any switched-on segment type they lack; movies and live-action TV use TheIntroDB. Auto-skip can be enabled separately below."
-msgstr "Show a Skip button when an intro segment is detected. Anime episodes use AniSkip + Anime-Skip, and TheIntroDB fills in any switched-on segment type they lack; movies and live-action TV use TheIntroDB. Auto-skip can be enabled separately below."
+msgid "Show a Skip button when an intro segment is detected. Anime episodes use AniSkip + Anime-Skip, and TheIntroDB fills in any switched-on segment type they lack; movies and live-action TV use TheIntroDB. What is still missing is looked up on introdb.app and introhater.com when they are switched on below. Auto-skip can be enabled separately below."
+msgstr "Show a Skip button when an intro segment is detected. Anime episodes use AniSkip + Anime-Skip, and TheIntroDB fills in any switched-on segment type they lack; movies and live-action TV use TheIntroDB. What is still missing is looked up on introdb.app and introhater.com when they are switched on below. Auto-skip can be enabled separately below."
 
 msgctxt "#30899"
 msgid "Skip Recap"
 msgstr "Skip Recap"
 
 msgctxt "#30900"
-msgid "Show a Skip button during \"Previously on…\" recap segments. Anime episodes use AniSkip first; other content, and anime AniSkip lacks, use TheIntroDB community submissions. Coverage varies by show."
-msgstr "Show a Skip button during \"Previously on…\" recap segments. Anime episodes use AniSkip first; other content, and anime AniSkip lacks, use TheIntroDB community submissions. Coverage varies by show."
+msgid "Show a Skip button during \"Previously on…\" recap segments. Anime episodes use AniSkip first; other content, and anime AniSkip lacks, use TheIntroDB, then introdb.app and introhater.com when switched on. Coverage varies by show."
+msgstr "Show a Skip button during \"Previously on…\" recap segments. Anime episodes use AniSkip first; other content, and anime AniSkip lacks, use TheIntroDB, then introdb.app and introhater.com when switched on. Coverage varies by show."
 
 msgctxt "#30901"
 msgid "Skip Credits / Outro"
@@ -4515,8 +4515,8 @@ msgid "Skip Preview"
 msgstr "Skip Preview"
 
 msgctxt "#30904"
-msgid "Show a Skip button during next-episode preview teasers. Sourced from TheIntroDB. Previews that start in the first half of the video are ignored. Coverage varies by show."
-msgstr "Show a Skip button during next-episode preview teasers. Sourced from TheIntroDB. Previews that start in the first half of the video are ignored. Coverage varies by show."
+msgid "Show a Skip button during next-episode preview teasers. Sourced from TheIntroDB, then introhater.com (TV episodes) when switched on. Previews that start in the first half of the video are ignored. Coverage varies by show."
+msgstr "Show a Skip button during next-episode preview teasers. Sourced from TheIntroDB, then introhater.com (TV episodes) when switched on. Previews that start in the first half of the video are ignored. Coverage varies by show."
 
 msgctxt "#30905"
 msgid "Auto-Skip Intro (no prompt)"
@@ -7459,8 +7459,8 @@ msgid "Stay seated card (films)"
 msgstr "Stay seated card (films)"
 
 msgctxt "#31635"
-msgid "When TMDB says a film has a scene during or after the credits, a card appears as the credits begin, with Keep watching and Stop. The Skip Credits button is not shown for those films. Needs TheIntroDB to know where the credits begin."
-msgstr "When TMDB says a film has a scene during or after the credits, a card appears as the credits begin, with Keep watching and Stop. The Skip Credits button is not shown for those films. Needs TheIntroDB to know where the credits begin."
+msgid "When TMDB says a film has a scene during or after the credits, a card appears as the credits begin, with Keep watching and Stop. The Skip Credits button is not shown for those films. Needs TheIntroDB or introdb.app to know where the credits begin."
+msgstr "When TMDB says a film has a scene during or after the credits, a card appears as the credits begin, with Keep watching and Stop. The Skip Credits button is not shown for those films. Needs TheIntroDB or introdb.app to know where the credits begin."
 
 msgctxt "#31636"
 msgid "After the credits"
@@ -8622,3 +8622,19 @@ msgstr ""
 msgctxt "#31911"
 msgid "MDBList sign-in expired - authorize again in the settings"
 msgstr "MDBList sign-in expired - authorize again in the settings"
+
+msgctxt "#31912"
+msgid "Also use introdb.app"
+msgstr "Also use introdb.app"
+
+msgctxt "#31913"
+msgid "Asks introdb.app for the segments TheIntroDB does not have: intro, recap and credits of TV episodes, and the credits of films. It never replaces a segment already found. Community data (ODbL), no account needed."
+msgstr "Asks introdb.app for the segments TheIntroDB does not have: intro, recap and credits of TV episodes, and the credits of films. It never replaces a segment already found. Community data (ODbL), no account needed."
+
+msgctxt "#31914"
+msgid "Also use introhater.com"
+msgstr "Also use introhater.com"
+
+msgctxt "#31915"
+msgid "Asks introhater.com for the segments still missing for a TV episode: intro, recap, credits and preview. Only entries it has verified are used. Not used for films. Community data (ODbL), no account needed."
+msgstr "Asks introhater.com for the segments still missing for a TV episode: intro, recap, credits and preview. Only entries it has verified are used. Not used for films. Community data (ODbL), no account needed."

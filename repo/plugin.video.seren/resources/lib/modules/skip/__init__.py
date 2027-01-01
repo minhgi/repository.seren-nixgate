@@ -3,6 +3,7 @@
 Sources:
 - AniSkip + Anime-Skip — anime episodes only (MAL / AniList ids)
 - TheIntroDB — movies and TV episodes (TMDB / IMDb ids)
+- introdb.app and introhater.com — fill what is still missing (IMDb ids; introhater: TV episodes only)
 
 Supports four segment types:
 - intro    — opening / theme / show titles
