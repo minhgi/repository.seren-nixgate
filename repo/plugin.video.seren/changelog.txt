@@ -1,3 +1,8 @@
+[B]4.0.17[/B]
+[NEW] Skip segments: one switch (Skip segments) turns the whole feature on or off.
+[FIX] Skip segments: with the playback watchdog on, an intro or recap in the first seconds is now offered (or skipped) right away. Before, skip times were looked up only after the watchdog's check, about 35 seconds in.
+[CHANGE] introdb.app and introhater.com are always used; their two switches and the TheIntroDB API key setting are gone.
+
 [B]4.0.16[/B]
 [NEW] Skip segments: what TheIntroDB does not have is now looked up on introdb.app (TV episodes, credits of films) and introhater.com (TV episodes). Each has its own switch under the TheIntroDB key.
 

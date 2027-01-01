@@ -5,7 +5,7 @@ Routes to the appropriate data source based on content type:
 - TV episodes     → TheIntroDB
 - Movies          → TheIntroDB
 - What is still missing after that → introdb.app, then introhater.com (modules/skip/extra_sources.py). They only fill
-  gaps, each has its own switch, and they are asked after `ready` so they never hold back what is already known.
+  gaps and are asked after `ready` so they never hold back what is already known.
 
 For anime, TheIntroDB (which has community submissions for popular anime via TMDB ids) fills every segment type
 that is switched on (skip.intro/recap/credits/preview) and that AniSkip / Anime-Skip did not supply. It never
@@ -275,8 +275,6 @@ class SkipHandler:
                 g.log("SkipHandler: no TMDB, IMDb or TVDB id available", "debug")
                 return
 
-            api_key = (g.get_setting("skip.theIntroDbApiKey") or "").strip() or None
-
             # duration in info is Kodi seconds; the API takes milliseconds
             duration_sec = self._info.get("duration")
             try:
@@ -291,7 +289,6 @@ class SkipHandler:
                 season=season,
                 episode=episode,
                 is_movie=self.is_movie,
-                api_key=api_key,
                 duration_ms=duration_ms,
             )
             if not data:
@@ -350,9 +347,9 @@ class SkipHandler:
             g.log("SkipHandler: extra sources not asked (no IMDb id, or no season and episode number)", "debug")
             return
 
-        for name, setting, query, types in SOURCES:
+        for name, query, types in SOURCES:
             wanted = self._gaps() & types
-            if not wanted or not g.get_bool_setting(setting, True):
+            if not wanted:
                 continue
             g.log(f"SkipHandler: asking {name} for {sorted(wanted)}", "debug")
             try:

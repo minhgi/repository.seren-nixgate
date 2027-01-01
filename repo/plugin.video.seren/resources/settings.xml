@@ -5078,49 +5078,81 @@
 				</setting>
 			</group>
 			<group id="3" label="30896">
+				<setting id="skip.enabled" type="boolean" label="31912" help="31913">
+					<level>0</level>
+					<default>true</default>
+					<control type="toggle"/>
+				</setting>
 				<setting id="skip.intro" type="boolean" label="30897" help="30898">
 					<level>0</level>
 					<default>true</default>
+					<dependencies>
+						<dependency type="visible" setting="skip.enabled">true</dependency>
+					</dependencies>
 					<control type="toggle"/>
 				</setting>
 				<setting id="skip.recap" type="boolean" label="30899" help="30900">
 					<level>0</level>
 					<default>false</default>
+					<dependencies>
+						<dependency type="visible" setting="skip.enabled">true</dependency>
+					</dependencies>
 					<control type="toggle"/>
 				</setting>
 				<setting id="skip.credits" type="boolean" label="30901" help="30902">
 					<level>0</level>
 					<default>true</default>
+					<dependencies>
+						<dependency type="visible" setting="skip.enabled">true</dependency>
+					</dependencies>
 					<control type="toggle"/>
 				</setting>
 				<setting id="skip.staySeated" type="boolean" label="31634" help="31635">
 					<level>0</level>
 					<default>true</default>
+					<dependencies>
+						<dependency type="visible" setting="skip.enabled">true</dependency>
+					</dependencies>
 					<control type="toggle"/>
 				</setting>
 				<setting id="skip.preview" type="boolean" label="30903" help="30904">
 					<level>0</level>
 					<default>false</default>
+					<dependencies>
+						<dependency type="visible" setting="skip.enabled">true</dependency>
+					</dependencies>
 					<control type="toggle"/>
 				</setting>
 				<setting id="skip.autoIntro" type="boolean" label="30905" help="30906">
 					<level>0</level>
 					<default>false</default>
+					<dependencies>
+						<dependency type="visible" setting="skip.enabled">true</dependency>
+					</dependencies>
 					<control type="toggle"/>
 				</setting>
 				<setting id="skip.autoRecap" type="boolean" label="30924" help="30925">
 					<level>0</level>
 					<default>false</default>
+					<dependencies>
+						<dependency type="visible" setting="skip.enabled">true</dependency>
+					</dependencies>
 					<control type="toggle"/>
 				</setting>
 				<setting id="skip.autoCredits" type="boolean" label="30926" help="30927">
 					<level>0</level>
 					<default>false</default>
+					<dependencies>
+						<dependency type="visible" setting="skip.enabled">true</dependency>
+					</dependencies>
 					<control type="toggle"/>
 				</setting>
 				<setting id="skip.autoPreview" type="boolean" label="30928" help="30929">
 					<level>0</level>
 					<default>false</default>
+					<dependencies>
+						<dependency type="visible" setting="skip.enabled">true</dependency>
+					</dependencies>
 					<control type="toggle"/>
 				</setting>
 				<setting id="skip.autoCountdown" type="integer" label="31632" help="31633">
@@ -5131,6 +5163,9 @@
 						<step>1</step>
 						<maximum>15</maximum>
 					</constraints>
+					<dependencies>
+						<dependency type="visible" setting="skip.enabled">true</dependency>
+					</dependencies>
 					<control type="slider" format="integer"/>
 				</setting>
 				<setting id="skip.offset" type="integer" label="30907" help="30908">
@@ -5141,27 +5176,10 @@
 						<step>1</step>
 						<maximum>10</maximum>
 					</constraints>
+					<dependencies>
+						<dependency type="visible" setting="skip.enabled">true</dependency>
+					</dependencies>
 					<control type="slider" format="integer"/>
-				</setting>
-				<setting id="skip.theIntroDbApiKey" type="string" label="30909" help="30910">
-					<level>0</level>
-					<default></default>
-					<control type="edit" format="string">
-						<hidden>true</hidden>
-					</control>
-					<constraints>
-						<allowempty>true</allowempty>
-					</constraints>
-				</setting>
-				<setting id="skip.introDb" type="boolean" label="31912" help="31913">
-					<level>0</level>
-					<default>true</default>
-					<control type="toggle"/>
-				</setting>
-				<setting id="skip.introHater" type="boolean" label="31914" help="31915">
-					<level>0</level>
-					<default>true</default>
-					<control type="toggle"/>
 				</setting>
 				<setting id="anime.skipFallbackDelay" type="integer" label="30778" help="30779">
 					<level>0</level>
@@ -5171,6 +5189,9 @@
 						<step>1</step>
 						<maximum>30</maximum>
 					</constraints>
+					<dependencies>
+						<dependency type="visible" setting="skip.enabled">true</dependency>
+					</dependencies>
 					<control type="slider" format="integer"/>
 				</setting>
 				<setting id="anime.skipFallbackDuration" type="integer" label="30780" help="30781">
@@ -5181,6 +5202,9 @@
 						<step>5</step>
 						<maximum>180</maximum>
 					</constraints>
+					<dependencies>
+						<dependency type="visible" setting="skip.enabled">true</dependency>
+					</dependencies>
 					<control type="slider" format="integer"/>
 				</setting>
 				<setting id="anime.skipFallbackOffset" type="integer" label="30782" help="30783">
@@ -5191,6 +5215,9 @@
 						<step>1</step>
 						<maximum>10</maximum>
 					</constraints>
+					<dependencies>
+						<dependency type="visible" setting="skip.enabled">true</dependency>
+					</dependencies>
 					<control type="slider" format="integer"/>
 				</setting>
 			</group>

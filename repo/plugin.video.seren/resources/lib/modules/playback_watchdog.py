@@ -178,6 +178,7 @@ class PlaybackWatchdog(xbmc.Player):
     """
 
     def __init__(self):
+        self.early_skip = None  # EarlySkip of the item, handed to SerenPlayer at commit
         super().__init__()
         self.stall_timeout = g.get_int_setting("watchdog.stallTimeout", 10)
         self.monitor_window = g.get_int_setting("watchdog.monitorWindow", 30)
@@ -339,6 +340,12 @@ class PlaybackWatchdog(xbmc.Player):
         self.committed_source = None
         resolver = Resolver()
         verifier = ContentVerifier(item_information, sources)
+        try:
+            from resources.lib.modules.skip.skip_checks import EarlySkip
+
+            self.early_skip = EarlySkip(item_information)
+        except Exception:
+            g.log_stacktrace()
         attempts = carry[0] if carry else 0
         cloud_miss_count = 0
         cloud_miss_threshold = g.get_int_setting("general.cloudMissThreshold", 3)
@@ -531,6 +538,7 @@ class PlaybackWatchdog(xbmc.Player):
         self._resume_target = None
         self._last_position = 0.0
         self._last_total = 0.0
+        self._early("begin_attempt")
 
         # Build ListItem. An adaptive provider fetches its stream here and can fail (3.9.345): that is a failed source, not a
         # crash, so the loop goes on to the next one.
@@ -559,6 +567,7 @@ class PlaybackWatchdog(xbmc.Player):
         self._sample_idle()
         self._idle_first = self._idle_last
         g.log(f"Watchdog: play() sent (user idle timer {self._idle_last}s)", "info")
+        self._early("start")
 
         # Wait for playback to actually start by polling isPlayingVideo().
         # We do NOT rely on onAVStarted callbacks — they may not route to
@@ -798,6 +807,7 @@ class PlaybackWatchdog(xbmc.Player):
             # ── Check AV changes have quieted ──────────────────────────
             # onAVChange fires whenever subtitle/audio streams are added,
             # removed, or selected — by Kodi itself or subtitle services.
+            self._early("tick", current, self._last_total, self._is_user_paused())
             time_since_av = time.time() - self._last_av_change
             if time_since_av >= av_quiet_threshold:
                 g.log(
@@ -856,7 +866,7 @@ class PlaybackWatchdog(xbmc.Player):
 
             # Check if we've passed the monitoring window
             elapsed = time.time() - monitor_start
-            if elapsed >= self.monitor_window:
+            if elapsed >= self.monitor_window and not self._skip_buffering():
                 return "success"
 
             # Check playback progress
@@ -865,6 +875,7 @@ class PlaybackWatchdog(xbmc.Player):
             except Exception:
                 self._await_stop_callback(_PLAYING_CALLBACK_WAIT)
                 return "error"
+            self._early("tick", current, self._last_total, self._is_user_paused())
 
             if last_time >= 0 and current < last_time - _BACKWARD_SEEK_MIN:
                 # The position went back: the user stepped back or seeked back (or Kodi re-seeked). last_time only moves up,
@@ -923,12 +934,14 @@ class PlaybackWatchdog(xbmc.Player):
                             return "error"
                         continue
 
+                # a skip this add-on made itself may need longer to buffer than a stream that just stops
+                stall_limit = self.stall_timeout * (3 if self._skip_buffering() else 1)
                 if stall_start is None:
                     stall_start = time.time()
-                elif time.time() - stall_start >= self.stall_timeout:
+                elif time.time() - stall_start >= stall_limit:
                     # Stalled for too long
                     g.log(
-                        f"Watchdog: Stream stalled for {self.stall_timeout}s "
+                        f"Watchdog: Stream stalled for {stall_limit}s "
                         f"at position {current:.1f}s",
                         "warning",
                     )
@@ -1050,6 +1063,20 @@ class PlaybackWatchdog(xbmc.Player):
         return xbmc.getCondVisibility("Player.Paused") and not xbmc.getCondVisibility(
             "Player.Caching"
         )
+
+    def _early(self, action, *args):
+        """Call the early skip check; an error there only ends that check, never the playback attempt."""
+        if self.early_skip is None:
+            return
+        try:
+            getattr(self.early_skip, action)(*args)
+        except Exception:
+            g.log_stacktrace()
+            self.early_skip = None
+
+    def _skip_buffering(self):
+        """True while an offered skip has not played on yet (see EarlySkip.buffering_after_skip)."""
+        return self.early_skip is not None and self.early_skip.buffering_after_skip()
 
     def _safe_stop(self):
         """Stop playback, suppressing errors if already stopped."""

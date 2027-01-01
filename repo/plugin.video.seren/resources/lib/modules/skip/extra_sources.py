@@ -124,10 +124,10 @@ def query_introhater(imdb_id, season, episode, is_movie, runtime):
     return found, set()
 
 
-# name (also the source label), on/off setting, query, segment types it can supply; in the order they are asked
+# name (also the source label), query, segment types it can supply; in the order they are asked
 SOURCES = (
-    ("introdb.app", "skip.introDb", query_introdb, {"intro", "recap", "credits"}),
-    ("introhater.com", "skip.introHater", query_introhater, {"intro", "recap", "credits", "preview"}),
+    ("introdb.app", query_introdb, {"intro", "recap", "credits"}),
+    ("introhater.com", query_introhater, {"intro", "recap", "credits", "preview"}),
 )
 
 

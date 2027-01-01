@@ -880,7 +880,9 @@ def dispatch(params):
                 seren_player = _player_module.SerenPlayer()
                 if watchdog_used:
                     # Stream is already playing via watchdog — attach lifecycle
-                    seren_player.attach_to_playing(stream_link, ii, resume_time=resume_time, resume_percent=resume_percent)
+                    seren_player.attach_to_playing(
+                        stream_link, ii, resume_time=resume_time, resume_percent=resume_percent, early_skip=watchdog.early_skip
+                    )
                 elif used_source_select:
                     # In-process source select loop — no PLAYLIST, no new plugin invocation.
                     # First play consumes setResolvedUrl (one-shot per handle); re-opens use

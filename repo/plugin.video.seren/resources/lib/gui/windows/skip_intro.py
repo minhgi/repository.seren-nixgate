@@ -83,7 +83,7 @@ class SkipIntro(BaseWindow):
     def _auto_skip(self):
         """The countdown reached zero: seek to the end of the segment (already includes skip.offset)."""
         try:
-            if int(self.player.getTime()) < self.skip_end:
+            if self.playing_file == self.player.getPlayingFile() and int(self.player.getTime()) < self.skip_end:
                 self.player.seekTime(self.skip_end)
                 g.log(f"Skip: countdown finished, skipped {self.segment_type} to {self.skip_end}s", "debug")
         except RuntimeError:
@@ -107,7 +107,7 @@ class SkipIntro(BaseWindow):
                     self._cancel_countdown()  # the viewer went back: do not pull them forward again
                 self._last_time = current
                 xbmc.sleep(1000)
-                if self.remaining and not self.closed and not xbmc.getCondVisibility("Player.Paused"):
+                if self.remaining and not self.closed and not xbmc.getCondVisibility("Player.Paused | Player.Caching"):
                     self.remaining -= 1
                     if self.remaining <= 0:
                         self._auto_skip()

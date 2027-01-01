@@ -8,7 +8,7 @@ Returns segments grouped by type:
 - intro / recap: start can be null (treated as 0); end required
 - credits / preview: start required; end can be null (means "end of media")
 
-No auth required for low-volume use; optional Bearer API key for higher rate limits.
+No auth required.
 duration_ms (v4): media duration in milliseconds; improves segment accuracy.
 """
 
@@ -48,7 +48,7 @@ def _wait_rate_limit():
         return True
 
 
-def _do_request(url, api_key=None):
+def _do_request(url):
     """Fetch and parse JSON from the API. Returns dict or None on failure."""
     global _rate_limit_until
 
@@ -56,8 +56,6 @@ def _do_request(url, api_key=None):
         "Accept": "application/json",
         "User-Agent": "Seren/TheIntroDB",
     }
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
 
     try:
         resp = requests.get(url, headers=headers, timeout=_REQUEST_TIMEOUT)
@@ -221,7 +219,7 @@ def _pick_best_segments(raw, segment_type):
 
 
 def query_segments(tmdb_id=None, imdb_id=None, tvdb_id=None, season=None, episode=None,
-                   is_movie=False, api_key=None, duration_ms=None):
+                   is_movie=False, duration_ms=None):
     """Fetch all segment types for a media item.
 
     Returns:
@@ -240,7 +238,7 @@ def query_segments(tmdb_id=None, imdb_id=None, tvdb_id=None, season=None, episod
     if not _wait_rate_limit():
         return {}
 
-    data = _do_request(url, api_key=api_key)
+    data = _do_request(url)
     if not data:
         return {}
 
