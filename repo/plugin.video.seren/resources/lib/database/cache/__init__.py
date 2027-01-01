@@ -915,10 +915,11 @@ def use_cache(cache_hours=12):
                 if isinstance(v, types.GeneratorType):
                     raise UnsupportedCacheParamException("generator")
 
-            if func.__name__ == "get_sources":
-                overwrite_cache = kwargs.get("overwrite_cache", False)
+            is_sources = func.__name__ == "get_sources"
+            if is_sources:
+                overwrite_cache = kwargs.get("overwrite_cache", False) or kwargs.get("skip_saved", False)
                 # full_scrape only changes how thoroughly the list is built, so it shares the item's cache entry
-                skipped = ("overwrite_cache", "full_scrape", "continuity_base", "stop_check")
+                skipped = ("overwrite_cache", "full_scrape", "continuity_base", "stop_check", "skip_saved")
                 kwargs_cache_value = {k: v for k, v in kwargs.items() if k not in skipped}
 
             else:
@@ -935,10 +936,12 @@ def use_cache(cache_hours=12):
             cache_str = "{}.{}.{}.{}".format(
                 method_class.__class__.__name__,
                 func.__name__,
-                tools.md5_hash(_sources_identity(args[1:]) if func.__name__ == "get_sources" else args[1:]),
+                tools.md5_hash((_sources_identity(args[1:]), method_class.search_setup()) if is_sources else args[1:]),
                 tools.md5_hash(kwargs_cache_value),
             )
             cached_data = CacheBase.NOT_CACHED if overwrite_cache else g.CACHE.get(cache_str, checksum=checksum)
+            if is_sources and cached_data != CacheBase.NOT_CACHED:
+                cached_data = method_class.reuse_saved(cached_data) or CacheBase.NOT_CACHED
 
             if cached_data == CacheBase.NOT_CACHED:
                 fresh_result = func(*args, **kwargs)
@@ -951,10 +954,15 @@ def use_cache(cache_hours=12):
                 # cache key, for up to cache_hours (SMR18).
                 if func.__name__ == "_resolve_with_title" and not fresh_result:
                     return fresh_result
+                # A source list is kept for as long as its search earned (SourcesHelper._hours_to_save), stamped with its time
+                if is_sources:
+                    hours = method_class.save_hours
+                    if not hours:
+                        return fresh_result
                 try:
                     g.CACHE.set(
                         cache_str,
-                        fresh_result,
+                        method_class.stamp_saved(fresh_result) if is_sources else fresh_result,
                         expiration=datetime.timedelta(hours=hours),
                         checksum=checksum,
                     )

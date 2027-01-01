@@ -137,8 +137,90 @@ class SourcesHelper:
     Helper object to stream line scraping of items
     """
 
+    SAVE_HOURS_GOOD = 12
+    SAVE_HOURS_POOR = 1
+    OLD_LIST_SECONDS = 3600
+    JUST_AIRED_HOURS = 24
+    # Settings that change which sources a search finds. Filters and sorting run at play time and are not listed
+    SEARCH_SETTINGS = (
+        "scraping.easynews", "scraping.orion", "scraping.orion.torrent", "scraping.orion.hoster", "general.tierThreshold",
+        "preem.enabled", "preem.movieres", "preem.tvres", "preem.limit", "preem.type", "preem.waitfor.cloudfiles",
+        "preem.cloudfiles", "preem.adaptiveSources", "preem.directSources", "premiumize.cloudInspection",
+        "rd.cloudInspection", "alldebrid.cloudInspection", "torbox.cloudInspection", "debridlink.cloudInspection",
+        "offcloud.cloudInspection", "offcloud.storeall", "offcloud.storeall.threshold", "offcloud.storeall.limit",
+        "premiumize.torrents", "premiumize.hosters", "rd.torrents", "rd.hosters", "realdebrid.storeall",
+        "alldebrid.torrents", "alldebrid.hosters", "alldebrid.storeall", "torbox.torrents", "torbox.hosters",
+        "debridlink.torrents", "debridlink.hosters", "debridlink.storeall", "offcloud.torrents", "general.smartSearch",
+        "general.smartSearch.movies", "general.smartSearch.tvshows", "general.smartSearch.anime",
+        "general.smartSearch.asiandrama", "general.smartSearch.asiandrama.mdl",
+    )
+
+    save_hours = SAVE_HOURS_POOR  # how long use_cache keeps the list just built; 0: leave the saved one as it is
+    saved_age = 0  # seconds since the list in use was saved; 0 for one that was searched now
+
+    def search_setup(self):
+        """What decides which sources a search can find; part of the saved list's key, so a change searches again."""
+        try:
+            cache = ProviderCache()
+            parts = [self._negative_cache_checksum()]
+            parts += [str(g.get_setting(k)) for k in self.SEARCH_SETTINGS]
+            parts += [str(bool(on())) for on in (g.premiumize_enabled, g.real_debrid_enabled, g.all_debrid_enabled,
+                                                 g.torbox_enabled, g.debridlink_enabled, g.offcloud_enabled)]
+            parts += sorted(f"{p['pack_name']} {p['version']}" for p in cache.get_provider_packages())
+            parts += sorted(f"{p['package']}.{p['provider_name']} {p['status']}" for p in cache.get_providers())
+            return "|".join(parts)
+        except Exception as e:
+            g.log(f"Saved source list: search setup could not be read: {e}", "warning")
+            return ""
+
+    @staticmethod
+    def stamp_saved(result):
+        """The result as it is stored: a copy whose item information carries the time of the search."""
+        return result[0], result[1], {**result[2], "_saved_at": time.time()}
+
+    def reuse_saved(self, saved):
+        """The saved list to use, or None to search again."""
+        uncached, sources, item_information = saved
+        item_information = dict(item_information)
+        age = max(0, time.time() - item_information.pop("_saved_at", time.time()))
+        if age > self.OLD_LIST_SECONDS:
+            # Direct links are played untested and may have expired; Easynews addresses do not carry an expiry
+            sources = [s for s in sources if s.get("type") != "direct" or s.get("scraper") == "easynews"]
+            if not any(True for _ in SourceSorter(item_information).filter_sources(sources)):
+                g.log("Saved source list: nothing usable left in it, searching again", "info")
+                return None
+        self.saved_age = age
+        g.log(f"Saved source list: using {len(sources)} sources saved {age / 60:.0f} min ago, no new search", "info")
+        return uncached, sources, item_information
+
+    def _hours_to_save(self, result, sources):
+        """How long the list just built is kept: 1 hour for a cancelled search, a just-aired episode or when nothing passes
+        the filters."""
+        if not result or not result[1]:
+            return self.SAVE_HOURS_POOR  # an empty list is not saved at all
+        try:
+            info = result[2]["info"]
+            aired = tools.parse_datetime(info.get("aired"), False) if info["mediatype"] == g.MEDIA_EPISODE else None
+            if aired and aired.tzinfo:
+                aired = aired.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+            now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+            passing = sources._count_passing(result[1])
+            if sources._canceled_by_user or g.abort_requested():
+                hours, why = self.SAVE_HOURS_POOR, "the search was cancelled"
+            elif aired and now - aired < datetime.timedelta(hours=self.JUST_AIRED_HOURS):
+                hours, why = self.SAVE_HOURS_POOR, "aired less than a day ago"
+            elif not passing:
+                hours, why = self.SAVE_HOURS_POOR, "none pass the filters"
+            else:
+                hours, why = self.SAVE_HOURS_GOOD, f"{passing} pass the filters"
+        except Exception as e:
+            hours, why = self.SAVE_HOURS_POOR, f"check failed: {e!r}"
+        g.log(f"Saved source list: kept for {hours} h ({why})", "info")
+        return hours
+
     @use_cache(1)
-    def get_sources(self, action_args, overwrite_cache=False, full_scrape=False, continuity_base=None, stop_check=None):
+    def get_sources(self, action_args, overwrite_cache=False, full_scrape=False, continuity_base=None, stop_check=None,
+                    skip_saved=False):
         """
         Method to handle automatic background or foreground scraping
         :param action_args: action arguments from request uri
@@ -149,8 +231,11 @@ class SourcesHelper:
         :param continuity_base: (uncached, sources) of the scrape already done: the result is added to these, and they
             are returned unchanged when this scrape is stopped or finds nothing playable
         :param stop_check: callable, True stops the scrape (see Sources)
+        :param skip_saved: search again without the saved list; unlike overwrite_cache it does not clear the local
+            torrent cache itself
         :return:
         """
+        self.saved_age, self.save_hours = 0, self.SAVE_HOURS_POOR
         item_information = self._get_item_information_for_play(action_args)
         if not ProviderCache().get_provider_packages():
             yesno = xbmcgui.Dialog().yesno(g.ADDON_NAME, g.get_language_string(30443))
@@ -168,9 +253,12 @@ class SourcesHelper:
         result = sources.get_sources(overwrite_torrent_cache=overwrite_cache)
         if continuity_base is not None:
             if sources._canceled_by_user or not result or not result[1]:
+                self.save_hours = 0
                 return continuity_base[0], continuity_base[1], item_information
-            return (self._merge_sources(continuity_base[0], result[0]),
-                    self._merge_sources(continuity_base[1], result[1]), result[2])
+            merged = (self._merge_sources(continuity_base[0], result[0]),
+                      self._merge_sources(continuity_base[1], result[1]), result[2])
+            self.save_hours = self._hours_to_save(merged, sources)
+            return merged
         if full_scrape and sources._canceled_by_user:
             return [], [], item_information
         if sources.fallback_wanted:
@@ -181,12 +269,13 @@ class SourcesHelper:
                 if blockers:
                     g.log(f"Negative cache: this empty scrape does not count ({', '.join(blockers)})", "info")
             self._note_scrape_outcome(item_information, bool(result and result[1]), not blockers)
+        self.save_hours = self._hours_to_save(result, sources)
         return result
 
     @staticmethod
     def not_worth_saving(result):
         """True for a pre-scrape list with no source that passes the filters: the start must search again (with the full
-        scrape fallback, which a pre-scrape never runs) instead of getting this list for an hour."""
+        scrape fallback, which a pre-scrape never runs) instead of getting this list for hours."""
         if (g.REQUEST_PARAMS or {}).get("action") != "preScrape":
             return False
         try:

@@ -750,14 +750,23 @@ def dispatch(params):
                         "warning",
                     )
 
+                # Nothing in a list saved over an hour ago would start: search again once, as if it had expired. Cloud misses
+                # and mismatches (above) go first. "none": the resolver window tried every source; None from it: closed
+                if not rescrape_reason:
+                    silent = g.get_bool_runtime_setting("tempSilent") or g.get_bool_setting("general.resolverHide", False)
+                    nothing_started = stream_link == "none" or (stream_link is None and (watchdog_enabled or silent))
+                    if (nothing_started and sources_helper.saved_age > sources_helper.OLD_LIST_SECONDS
+                            and not g.abort_requested()):
+                        rescrape_reason = "saved_list"
+                        g.log("Saved source list: no source in it would start - searching again", "warning")
+
                 if rescrape_reason:
                     if background:
-                        background.set_text(g.get_language_string(30714))
+                        background.set_text(g.get_language_string(30030 if rescrape_reason == "saved_list" else 30714))
 
-                    # Rescrape with cache overwrite
-                    uncached2, sources_list2, ii2 = sources_helper.get_sources(
-                        action_args, overwrite_cache=True
-                    )
+                    # Rescrape: an old saved list is only skipped, the other reasons also clear the local torrent cache
+                    rescrape_kwargs = {"skip_saved": True} if rescrape_reason == "saved_list" else {"overwrite_cache": True}
+                    uncached2, sources_list2, ii2 = sources_helper.get_sources(action_args, **rescrape_kwargs)
                     if background:
                         background.set_process_started()
                         background.set_text("")
@@ -766,7 +775,9 @@ def dispatch(params):
                         if watchdog_enabled:
                             from resources.lib.modules.playback_watchdog import PlaybackWatchdog
                             # Continue the first pass, don't restart it: values only, so the old Player instance can go
-                            carry = (watchdog.attempts_made, set(watchdog.failed_titles))
+                            # After an old saved list everything is tried afresh: the same release may work with a new link
+                            carry = (None if rescrape_reason == "saved_list"
+                                     else (watchdog.attempts_made, set(watchdog.failed_titles)))
                             watchdog = PlaybackWatchdog()
                             stream_link = watchdog.attempt_playback(
                                 sources2, ii2, pack_select, resume_time=resume_time, carry=carry, resume_percent=resume_percent

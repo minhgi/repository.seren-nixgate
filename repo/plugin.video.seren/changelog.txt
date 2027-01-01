@@ -1,3 +1,7 @@
+[B]4.0.18[/B]
+[CHANGE] A source list is now reused for 12 hours instead of 1, also after a restart. It is still 1 hour for an episode that aired in the last day and when nothing passes your filters. If nothing in an older list starts, Seren searches again once.
+[CHANGE] Switching a provider, a debrid service or a search setting makes Seren search again.
+
 [B]4.0.17[/B]
 [NEW] Skip segments: one switch (Skip segments) turns the whole feature on or off.
 [FIX] Skip segments: with the playback watchdog on, an intro or recap in the first seconds is now offered (or skipped) right away. Before, skip times were looked up only after the watchdog's check, about 35 seconds in.

@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="4.0.17" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="4.0.18" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -204,7 +204,11 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>Changelog 4.0.17
+        <news>Changelog 4.0.18
+[CHANGE] A source list is now reused for 12 hours instead of 1, also after a restart. It is still 1 hour for an episode that aired in the last day and when nothing passes your filters. If nothing in an older list starts, Seren searches again once.
+[CHANGE] Switching a provider, a debrid service or a search setting makes Seren search again.
+
+Changelog 4.0.17
 [NEW] Skip segments: one switch (Skip segments) turns the whole feature on or off.
 [FIX] Skip segments: with the playback watchdog on, an intro or recap in the first seconds is now offered (or skipped) right away. Before, skip times were looked up only after the watchdog's check, about 35 seconds in.
 [CHANGE] introdb.app and introhater.com are always used; their two switches and the TheIntroDB API key setting are gone.
