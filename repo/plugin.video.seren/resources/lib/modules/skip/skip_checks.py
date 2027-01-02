@@ -48,7 +48,7 @@ class SkipChecks:
         self._skip_fallback_offset = g.get_int_setting("anime.skipFallbackOffset")
 
         # Master switch: off = no lookup (no handler is started), no overlay, no Stay seated card, no anime fallback
-        if not g.get_bool_setting("skip.enabled", True):
+        if not g.get_bool_setting("skip.enabled", False):
             self._skip_enabled = dict.fromkeys(self._skip_enabled, False)
             self._stay_seated_enabled = False
             self._skip_fallback_duration = 0

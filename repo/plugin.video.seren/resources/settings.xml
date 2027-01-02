@@ -5080,7 +5080,7 @@
 			<group id="3" label="30896">
 				<setting id="skip.enabled" type="boolean" label="31912" help="31913">
 					<level>0</level>
-					<default>true</default>
+					<default>false</default>
 					<control type="toggle"/>
 				</setting>
 				<setting id="skip.intro" type="boolean" label="30897" help="30898">
