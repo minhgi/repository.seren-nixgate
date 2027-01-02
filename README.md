@@ -10,7 +10,7 @@ This is a personal fork. It is not the official Seren and is not in Kodi's offic
 - **Account Info:** the same rows for all four watch services (plan, requests used today, watched and rated counts, where the service gives them), and the settings open again on the button you used.
 - **Cross-Service Sync:** copies activity between the watch services (off by default).
 - **Clean up MDBList In Progress:** lists finished titles that MDBList still shows as in progress and removes the ones you tick (Tools > Sync Tools).
-- **Watched Episodes:** tick several episodes in a context menu and mark them watched at once (Trakt, MDBList, Simkl, WeTrakr).
+- **Watched Seasons / Watched Episodes:** tick several seasons or episodes in a context menu and mark them watched at once (Trakt, MDBList, Simkl, WeTrakr).
 - **Rating popup:** rate a movie or episode on your watch services after watching, as soon as it ends or when you stop, with optional re-rating (off by default).
 - **Scrobble notification:** a short notice on scrobble that names a service that failed (off by default).
 - **Genre and Sort by:** show one genre of a movie or TV show list, or sort it, from a title's context menu, and optionally remember the choice for each list (all off by default).
