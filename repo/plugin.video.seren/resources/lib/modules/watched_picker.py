@@ -1,4 +1,5 @@
-"""'Watched Episodes': tick several episodes of one show and mark them watched at once (Trakt, MDBList, Simkl and WeTrakr context menus).
+"""'Watched Seasons' and 'Watched Episodes': tick several seasons or episodes of one show and mark them watched at once (Trakt, MDBList,
+Simkl and WeTrakr context menus). Seasons are only a way of ticking: exactly the listed episodes are sent, never a bare season.
 
 The list holds the show's aired episodes that are not watched on the service whose menu it is. ONE request per service: to that service
 first, then, when cross-sync is on, to the others (and to WeTrakr). Trakt adds a second play for an episode that is already watched, so
@@ -18,6 +19,7 @@ STR_ALL_WATCHED = 31853
 STR_NOT_LISTED = 31855
 STR_NONE_LISTABLE = 31856
 STR_ALL_CHECKED = 31857
+STR_SEASONS_TITLE, STR_PICK_SEASONS, STR_SEASON, STR_SPECIALS, STR_SEASON_PART, STR_SPECIALS_PART, STR_NO_SEASON = range(31914, 31921)
 
 SERVICE_NAMES = {"trakt": "Trakt", "mdblist": "MDBList", "simkl": "Simkl", "wetrakr": "WeTrakr"}
 
@@ -166,18 +168,27 @@ def simkl_same_seasons(tmdb_id, seasons):
         return {}
 
 
-def simkl_candidates(tmdb_id, aired):
+def _leave_out(left_out, aired, usable):
+    """Collect in `left_out` (a list, or None = not wanted) the aired episodes that cannot be sent to the service."""
+    if left_out is not None:
+        kept = {(x[0], x[1]) for x in usable}
+        left_out.extend(x for x in aired if (x[0], x[1]) not in kept)
+
+
+def simkl_candidates(tmdb_id, aired, left_out=None):
     """(aired episodes Simkl shows as unwatched, how many could not be checked), or (None, 0)."""
     numbered = [x for x in aired if x[0] > 0]
     same = simkl_same_seasons(tmdb_id, sorted({x[0] for x in numbered}))
     agreed = [x for x in numbered if x[1] in same.get(x[0], ())]
     if not agreed:
+        _leave_out(left_out, aired, [])
         return [], len(aired)
     state = simkl_state(tmdb_id)
     if state is None:
         return None, 0
     watched, listed = state
     listable = [x for x in agreed if listed is None or (x[0], x[1]) in listed]
+    _leave_out(left_out, aired, listable)
     return [x for x in listable if (x[0], x[1]) not in watched], len(aired) - len(listable)
 
 
@@ -211,15 +222,16 @@ def wetrakr_unwatched(tmdb_id, episodes):
     return [x for x in episodes if (x[0], x[1]) not in seen]
 
 
-def candidates(service, tmdb_id, aired):
+def candidates(service, tmdb_id, aired, left_out=None):
     """(aired episodes not watched on `service` (the menu's own), how many could not be checked). The list is None when it cannot be told."""
     if service == "simkl":
-        return simkl_candidates(tmdb_id, aired)
+        return simkl_candidates(tmdb_id, aired, left_out)
     if service == "trakt":
         state = trakt_state(tmdb_id)
         if state is None:
             return None, 0
         listed, watched = state
+        _leave_out(left_out, aired, [x for x in aired if (x[0], x[1]) in listed])
         return [x for x in aired if (x[0], x[1]) in listed and (x[0], x[1]) not in watched], 0
     if not (fresh_wetrakr() if service == "wetrakr" else fresh_mdblist()):
         from resources.lib.modules import outbox
@@ -232,6 +244,37 @@ def candidates(service, tmdb_id, aired):
 def order(episodes, season=None):
     """The season the menu was opened on first, then the rest in order; Specials after the numbered seasons."""
     return sorted(episodes, key=lambda x: (season is None or x[0] != int(season), x[0] == 0, x[0], x[1]))
+
+
+def season_rows(found, left_out=()):
+    """([(label, [episodes])], seasons without a row that hold episodes which cannot be sent). Seasons keep the order of `found`; a label
+    counts what will be sent, so a season that can only be sent in part is never shown as a whole one."""
+    groups, missing = {}, {}
+    for x in found:
+        groups.setdefault(x[0], []).append(x)
+    for x in left_out:
+        missing[x[0]] = missing.get(x[0], 0) + 1
+    rows = []
+    for season, episodes in groups.items():
+        values = [len(episodes)] + ([missing[season]] if season in missing else [])
+        if season:
+            string_id, values = (STR_SEASON_PART if season in missing else STR_SEASON), [season] + values
+        else:
+            string_id = STR_SPECIALS_PART if season in missing else STR_SPECIALS
+        rows.append((g.get_language_string(string_id).format(*values), episodes))
+    return rows, len(set(missing) - set(groups))
+
+
+def without_bulk(tmdb_id, episodes):
+    """MDBList keeps a season or show marked as a whole without episode rows: those are watched, not open. It also sends a show and
+    season row for anything with watch history (3.9.53), so a row counts only where no single episode is watched, as in TMDb Helper."""
+    from resources.lib.modules import unwatched_picker
+
+    _, rows, seasons, whole_show = unwatched_picker.mdblist_watched(int(tmdb_id))
+    if whole_show and not rows:
+        return []
+    marked = set(seasons) - {row[0] for row in rows}
+    return [x for x in episodes if x[0] not in marked]
 
 
 def nest(episodes):
@@ -276,10 +319,7 @@ def _write_local(service, tmdb_id, episodes, sent):
             if sent:
                 from resources.lib.modules import cross_sync
 
-                for season, number, *_ in episodes:
-                    cross_sync.clear_resume_mdblist(
-                        {"mediatype": "episode", "tmdb_show_id": int(tmdb_id), "season": season, "episode": number}
-                    )
+                cross_sync.clear_resume_mdblist_episodes(int(tmdb_id), [(season, number) for season, number, *_ in episodes])
         elif service == "simkl" and sent:
             from resources.lib.modules import cross_sync
 
@@ -391,18 +431,22 @@ def _mirror(results, targets, tmdb_id, episodes):
             results.append((target, False, "failed"))
 
 
-def run(service, info, header):
-    """Entry point of the context menu. service = "trakt" / "mdblist" / "simkl" / "wetrakr"; info = the item's info dict."""
+def run(service, info, header, seasons=False):
+    """Entry point of the context menu. service = "trakt" / "mdblist" / "simkl" / "wetrakr"; info = the item's info dict.
+    seasons = "Watched Seasons": the same unwatched episodes, ticked by season."""
     tmdb_id = info.get("tmdb_id") if info["mediatype"] == "tvshow" else info.get("tmdb_show_id")
     dialog = xbmcgui.Dialog()
-    title = g.get_language_string(STR_TITLE)
+    title = g.get_language_string(STR_SEASONS_TITLE if seasons else STR_TITLE)
     if not tmdb_id:
         dialog.ok(title, "The list could not be read. Nothing was changed.")
         return
+    left_out = []
     g.show_busy_dialog()
     try:
         aired = aired_episodes(tmdb_id)
-        found, skipped = (None, 0) if aired is None else candidates(service, tmdb_id, aired)
+        found, skipped = (None, 0) if aired is None else candidates(service, tmdb_id, aired, left_out)
+        if seasons and service == "mdblist" and found:
+            found = without_bulk(tmdb_id, found)
     finally:
         g.close_busy_dialog()
     if found is None:
@@ -410,7 +454,14 @@ def run(service, info, header):
         return
     not_listed = g.get_language_string(STR_NOT_LISTED).format(skipped) if skipped else ""
     if not found:
-        if not skipped:
+        if seasons:
+            if not left_out:
+                text = g.get_language_string(STR_ALL_WATCHED)
+            elif len(left_out) < len(aired):
+                text = f"{g.get_language_string(STR_ALL_CHECKED)}. {len(left_out)} left out."
+            else:
+                text = g.get_language_string(STR_NO_SEASON)
+        elif not skipped:
             text = g.get_language_string(STR_ALL_WATCHED)
         elif skipped < len(aired):
             text = f"{g.get_language_string(STR_ALL_CHECKED)}. {not_listed}."
@@ -419,15 +470,18 @@ def run(service, info, header):
         dialog.ok(title, text)
         return
     found = order(found, info.get("season"))
-    picked = dialog.multiselect(
-        g.get_language_string(STR_PICK) + (f" ({skipped} not listed)" if skipped else ""),
-        [f"{s}x{e:02d}" + (f". {t}" if t else "") for s, e, t in found],
-    )
+    if seasons:
+        rows, hidden = season_rows(found, left_out)
+        heading = g.get_language_string(STR_PICK_SEASONS) + (f" ({hidden} not listed)" if hidden else "")
+    else:
+        rows = [(f"{s}x{e:02d}" + (f". {t}" if t else ""), [(s, e, t)]) for s, e, t in found]
+        heading = g.get_language_string(STR_PICK) + (f" ({skipped} not listed)" if skipped else "")
+    picked = dialog.multiselect(heading, [label for label, _ in rows])
     if not picked:
         return
     g.show_busy_dialog()
     try:
-        results = mark(service, tmdb_id, [found[i] for i in picked])
+        results = mark(service, tmdb_id, [x for i in picked for x in rows[i][1]])
     finally:
         g.close_busy_dialog()
     dialog.ok(header, "\n".join(f"{SERVICE_NAMES[key]}: {text}" for key, _, text in results))

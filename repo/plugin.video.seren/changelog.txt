@@ -1,3 +1,7 @@
+[B]4.0.22[/B]
+[NEW] Watched Seasons in the Trakt, MDBList, Simkl and WeTrakr managers, above Watched Episodes: tick several seasons and their aired, unwatched episodes are marked watched.
+[CHANGE] Marking several episodes at once asks MDBList for its resume points once, not once per episode.
+
 [B]4.0.21[/B]
 [CHANGE] Now on by default: Smart Auto-Delete on every debrid service, Real-Debrid Torrent Probe Cache Check, Skip Recap and Skip Preview. Skip segments itself stays off. A choice you already have saved is kept.
 

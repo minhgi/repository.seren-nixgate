@@ -425,6 +425,38 @@ def clear_resume_mdblist(item_information):
         g.log(f"cross_sync: could not clear the MDBList resume point of a mirrored watched mark: {e}", "warning")
 
 
+def clear_resume_mdblist_episodes(tmdb_id, episodes):
+    """clear_resume_mdblist for several (season, number) of one show with ONE read of the playback list (it costs a counted request)."""
+    wanted = {(int(season), int(number)) for season, number in episodes}
+    try:
+        from resources.lib.database.mdblist_sync import MDBListSyncDatabase
+        from resources.lib.indexers.mdblist import MDBListAPI
+
+        api = MDBListAPI()
+        playback = api.get_json("sync/playback")
+        if isinstance(playback, dict):
+            playback = playback.get("items")
+        failed = set()
+        for entry in playback if isinstance(playback, list) else []:
+            if not isinstance(entry, dict) or entry.get("id") is None:
+                continue
+            if str(((entry.get("show") or {}).get("ids") or {}).get("tmdb")) != str(tmdb_id):
+                continue
+            episode = entry.get("episode") or {}
+            key = (episode.get("season"), episode.get("number"))
+            if key in wanted:
+                try:
+                    api.post_json("scrobble/clear", {"id": entry["id"]})
+                except Exception as e:
+                    failed.add(key)
+                    g.log(f"cross_sync: could not clear an MDBList resume point: {e}", "warning")
+        db = MDBListSyncDatabase()
+        for season, number in sorted(wanted - failed):
+            db.remove_bookmark(int(tmdb_id), "episode", season, number)
+    except Exception as e:
+        g.log(f"cross_sync: could not clear the MDBList resume points of marked episodes: {e}", "warning")
+
+
 def clear_resume_simkl(item_information):
     """Simkl hides the playback entry of an item marked watched by itself, but Seren's local bookmark row stayed until the next
     sync (up to 15 minutes): the movie / episode kept its old percentage in the In Progress list. Local row only: a DELETE right

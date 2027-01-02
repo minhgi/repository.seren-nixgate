@@ -86,6 +86,7 @@ class TraktContextMenu:
                         "method": self._mark_unwatched,
                         "info_key": "info",
                     },
+                    g.get_language_string(31914): {"method": self._trakt_watched_seasons, "info_key": "info"},
                     g.get_language_string(31851): {
                         "method": self._trakt_watched_episodes,
                         "info_key": "info",
@@ -229,6 +230,7 @@ class TraktContextMenu:
                         "method": self._mdblist_mark_unwatched,
                         "info_key": "info",
                     },
+                    g.get_language_string(31914): {"method": self._mdblist_watched_seasons, "info_key": "info"},
                     g.get_language_string(31851): {
                         "method": self._mdblist_watched_episodes,
                         "info_key": "info",
@@ -304,6 +306,7 @@ class TraktContextMenu:
             self.dialog_list.append(g.get_language_string(31090))
             options.update(
                 {
+                    g.get_language_string(31914): {"method": self._simkl_watched_seasons, "info_key": "info"},
                     g.get_language_string(31851): {"method": self._simkl_watched_episodes, "info_key": "info"},
                     g.get_language_string(31664): {"method": self._simkl_unwatched_seasons, "info_key": "info"},
                     g.get_language_string(31665): {"method": self._simkl_unwatched_episodes, "info_key": "info"},
@@ -403,6 +406,7 @@ class TraktContextMenu:
                 options[g.get_language_string(31664)] = {"method": self._wetrakr_unwatched_seasons, "info_key": "info"}
                 options[g.get_language_string(31665)] = {"method": self._wetrakr_unwatched_episodes, "info_key": "info"}
                 self._handle_watched_picker(item_type, wetrakr_manager.STR_SET_WATCHED, wetrakr_manager.STR_SET_UNWATCHED)
+                options[g.get_language_string(31914)] = {"method": self._wetrakr_watched_seasons, "info_key": "info"}
                 options[g.get_language_string(31851)] = {"method": self._wetrakr_watched_episodes, "info_key": "info"}
                 if wetrakr_target[0] in ("show", "movie"):  # 3.9.235: Plan to Watch, the entry that applies by the local copy
                     planned = wetrakr_manager.planned_gate(wetrakr_db, wetrakr_target)
@@ -577,30 +581,45 @@ class TraktContextMenu:
                 self.dialog_list.extend([g.get_language_string(31664), g.get_language_string(31665)])
 
     def _handle_watched_picker(self, item_type, mark_watched, mark_unwatched):
-        """'Watched Episodes', directly below Mark as Watched; where only Mark as Unwatched is offered, directly above it. Nothing is read
-        until it is picked."""
+        """'Watched Seasons' (shows and seasons) and 'Watched Episodes', directly below Mark as Watched; where only Mark as Unwatched is
+        offered, directly above it. Nothing is read until one is picked."""
         if item_type not in ("tvshow", "season", "episode"):
             return
-        label = g.get_language_string(31851)
+        labels = [g.get_language_string(31851)]
+        if item_type != "episode":
+            labels.insert(0, g.get_language_string(31914))
         for string_id, after in ((mark_watched, 1), (mark_unwatched, 0)):
             text = g.get_language_string(string_id)
             if text in self.dialog_list:
-                self.dialog_list.insert(self.dialog_list.index(text) + after, label)
+                at = self.dialog_list.index(text) + after
+                self.dialog_list[at:at] = labels
                 return
 
-    def _run_watched_picker(self, service, info):
+    def _run_watched_picker(self, service, info, seasons=False):
         from resources.lib.modules import watched_picker
 
-        watched_picker.run(service, info, f"{g.ADDON_NAME}: {self.header_text}")
+        watched_picker.run(service, info, f"{g.ADDON_NAME}: {self.header_text}", seasons)
+
+    def _trakt_watched_seasons(self, info):
+        self._run_watched_picker("trakt", info, seasons=True)
 
     def _trakt_watched_episodes(self, info):
         self._run_watched_picker("trakt", info)
 
+    def _mdblist_watched_seasons(self, info):
+        self._run_watched_picker("mdblist", info, seasons=True)
+
     def _mdblist_watched_episodes(self, info):
         self._run_watched_picker("mdblist", info)
 
+    def _simkl_watched_seasons(self, info):
+        self._run_watched_picker("simkl", info, seasons=True)
+
     def _simkl_watched_episodes(self, info):
         self._run_watched_picker("simkl", info)
+
+    def _wetrakr_watched_seasons(self, info):
+        self._run_watched_picker("wetrakr", info, seasons=True)
 
     def _wetrakr_watched_episodes(self, info):
         self._run_watched_picker("wetrakr", info)

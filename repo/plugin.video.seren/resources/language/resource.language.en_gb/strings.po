@@ -8623,3 +8623,31 @@ msgctxt "#31913"
 msgid "Turns the whole skip feature on or off: intro, recap, credits and preview skipping, the Stay seated card and the anime fallback timer. Nothing is looked up while it is off."
 msgstr "Turns the whole skip feature on or off: intro, recap, credits and preview skipping, the Stay seated card and the anime fallback timer. Nothing is looked up while it is off."
 
+msgctxt "#31914"
+msgid "Watched Seasons"
+msgstr ""
+
+msgctxt "#31915"
+msgid "Seasons to mark as watched"
+msgstr ""
+
+msgctxt "#31916"
+msgid "Season {} ({} to mark)"
+msgstr ""
+
+msgctxt "#31917"
+msgid "Specials ({} to mark)"
+msgstr ""
+
+msgctxt "#31918"
+msgid "Season {} ({} to mark, {} left out)"
+msgstr ""
+
+msgctxt "#31919"
+msgid "Specials ({} to mark, {} left out)"
+msgstr ""
+
+msgctxt "#31920"
+msgid "No season can be listed: the service numbers this show differently, or it could not be checked. Nothing was changed."
+msgstr ""
+
