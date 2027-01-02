@@ -3698,7 +3698,7 @@ class TorrentCacheCheck:
 
     def _rd_probe_cache_check(self, candidates):
         """
-        Scrape-time Real-Debrid cache probe (setting realdebrid.torrentprobe, off by default).
+        Scrape-time Real-Debrid cache probe (setting realdebrid.torrentprobe, on by default).
 
         Adds the magnet of the best unchecked hashes to Real-Debrid, sees whether it is already 'downloaded' and deletes
         it again (RealDebrid.probe_cached). Budgeted once per scrape through the shared state on scraper_class:
@@ -4115,7 +4115,7 @@ class TorrentCacheCheck:
                         "info",
                     )
 
-            # ── Layer 4b: scrape-time torrent probe (realdebrid.torrentprobe, off by default) ─
+            # ── Layer 4b: scrape-time torrent probe (realdebrid.torrentprobe, on by default) ─
             # Adds the best still-unchecked magnets to Real-Debrid one by one and deletes them again, to learn which are
             # already downloaded. Probed-uncached and blocked hashes are kept out of StoreAll, legacy Option A and (for
             # blocked ones) the 4 h 'False' write below, which would overwrite their 7-day block.

@@ -137,7 +137,7 @@
 			Rework for Seren 2.0
 		</news>
 	</extension>
-</addon><addon id="plugin.video.seren" version="4.0.20" name="Seren" provider-name="Nixgates">
+</addon><addon id="plugin.video.seren" version="4.0.21" name="Seren" provider-name="Nixgates">
     <requires>
         <import addon="xbmc.addon" version="17.9.910" />
         <import addon="xbmc.python" version="3.0.0" />
@@ -204,7 +204,10 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-04.jpg</screenshot>
         </assets>
-        <news>Changelog 4.0.20
+        <news>Changelog 4.0.21
+[CHANGE] Now on by default: Smart Auto-Delete on every debrid service, Real-Debrid Torrent Probe Cache Check, Skip Recap and Skip Preview. Skip segments itself stays off. A choice you already have saved is kept.
+
+Changelog 4.0.20
 [CHANGE] Skip segments is now off by default. Switch it on in the settings to get intro, recap, credits and preview skipping, the Stay seated card and the anime fallback timer.
 
 Changelog 4.0.19

@@ -2208,7 +2208,7 @@
 				</setting>
 				<setting id="premiumize.smartdelete" type="boolean" label="30673" help="30674" parent="">
 					<level>0</level>
-					<default>false</default>
+					<default>true</default>
 					<dependencies>
 						<dependency type="visible">
 							<and>
@@ -2334,7 +2334,7 @@
 				</setting>
 				<setting id="realdebrid.torrentprobe" type="boolean" label="31648" help="31649" parent="">
 					<level>0</level>
-					<default>false</default>
+					<default>true</default>
 					<dependencies>
 						<dependency type="visible">
 							<and>
@@ -2431,7 +2431,7 @@
 				</setting>
 				<setting id="rd.smartdelete" type="boolean" label="30671" help="30672" parent="">
 					<level>0</level>
-					<default>false</default>
+					<default>true</default>
 					<dependencies>
 						<dependency type="visible">
 							<and>
@@ -2654,7 +2654,7 @@
 				</setting>
 				<setting id="alldebrid.smartdelete" type="boolean" label="30671" help="30672" parent="">
 					<level>0</level>
-					<default>false</default>
+					<default>true</default>
 					<dependencies>
 						<dependency type="visible">
 							<and>
@@ -3059,7 +3059,7 @@
 				</setting>
 				<setting id="debridlink.smartdelete" type="boolean" label="30671" help="30672" parent="">
 					<level>0</level>
-					<default>false</default>
+					<default>true</default>
 					<dependencies>
 						<dependency type="visible">
 							<and>
@@ -3262,7 +3262,7 @@
 				</setting>
 			<setting id="offcloud.smartdelete" type="boolean" label="30671" help="30672" parent="">
 				<level>0</level>
-				<default>false</default>
+				<default>true</default>
 				<dependencies>
 					<dependency type="visible">
 						<and>
@@ -5093,7 +5093,7 @@
 				</setting>
 				<setting id="skip.recap" type="boolean" label="30899" help="30900">
 					<level>0</level>
-					<default>false</default>
+					<default>true</default>
 					<dependencies>
 						<dependency type="visible" setting="skip.enabled">true</dependency>
 					</dependencies>
@@ -5117,7 +5117,7 @@
 				</setting>
 				<setting id="skip.preview" type="boolean" label="30903" help="30904">
 					<level>0</level>
-					<default>false</default>
+					<default>true</default>
 					<dependencies>
 						<dependency type="visible" setting="skip.enabled">true</dependency>
 					</dependencies>
